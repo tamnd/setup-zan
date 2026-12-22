@@ -7,7 +7,7 @@ import * as core from "@actions/core";
 import * as tc from "@actions/tool-cache";
 
 /** The zan release that this version of the action installs by default. */
-export const DEFAULT_VERSION = "0.0.7";
+export const DEFAULT_VERSION = "0.0.8";
 
 const REPO = "tamnd/zan";
 
@@ -40,7 +40,7 @@ export async function resolveVersion(input: string, token: string): Promise<stri
   }
   version = version.replace(/^v/, "");
   if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version)) {
-    throw new Error(`"${input}" is not a zan version. Give a version such as 0.0.7, or latest`);
+    throw new Error(`"${input}" is not a zan version. Give a version such as 0.0.8, or latest`);
   }
   return version;
 }

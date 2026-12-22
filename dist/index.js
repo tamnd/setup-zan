@@ -70224,7 +70224,7 @@ function _getGlobal(key, defaultValue) {
 }
 
 // src/zan.ts
-var DEFAULT_VERSION = "0.0.6";
+var DEFAULT_VERSION = "0.0.7";
 var REPO = "tamnd/zan";
 var PROXIES = ["zanx", "lean", "lake", "leanc", "leanmake", "leanchecker", "lean-beam", "lean-beam-mcp"];
 var EXE = process.platform === "win32" ? ".exe" : "";
@@ -70250,7 +70250,7 @@ async function resolveVersion(input, token) {
   }
   version3 = version3.replace(/^v/, "");
   if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version3)) {
-    throw new Error(`"${input}" is not a zan version. Give a version such as 0.0.6, or latest`);
+    throw new Error(`"${input}" is not a zan version. Give a version such as 0.0.7, or latest`);
   }
   return version3;
 }

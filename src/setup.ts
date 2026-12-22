@@ -23,6 +23,10 @@ export async function setup(): Promise<void> {
   const bin = await core.group(`Install zan ${version}`, () => installZan(version));
   core.addPath(bin);
   core.exportVariable("ZAN_NO_PROGRESS", "1");
+  if (noSync(process.env)) {
+    core.exportVariable("ZAN_NO_SYNC", "1");
+    core.info("This runner is thrown away after the job, so zan does not wait for the disk (ZAN_NO_SYNC=1)");
+  }
   core.setOutput("zan-version", version);
   const zan = path.join(bin, `zan${EXE}`);
   const lake = path.join(bin, `lake${EXE}`);
@@ -80,6 +84,18 @@ export async function setup(): Promise<void> {
   core.saveState("hit", hit);
   core.saveState("mode", mode);
   core.saveState("mathlib", String(mathlib));
+}
+
+/**
+ * Set `ZAN_NO_SYNC=1` only on a GitHub-hosted runner, also for a `container:`
+ * job there, because GitHub throws away the machine after the job. Then a
+ * toolchain install does not wait until its data is on the disk. After a
+ * power loss the store could have damaged files, but nobody uses the store of
+ * that machine again. A self-hosted runner can keep its store, so it keeps
+ * the syncs. A value that the user set, also an empty one, stays.
+ */
+export function noSync(env: NodeJS.ProcessEnv): boolean {
+  return env.RUNNER_ENVIRONMENT === "github-hosted" && env.ZAN_NO_SYNC === undefined;
 }
 
 /** The `cache` input, with `read-only` for a pull request from a fork. */

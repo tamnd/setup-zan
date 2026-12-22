@@ -70323,6 +70323,10 @@ async function setup() {
   const bin = await group(`Install zan ${version3}`, () => installZan(version3));
   addPath(bin);
   exportVariable("ZAN_NO_PROGRESS", "1");
+  if (noSync(process.env)) {
+    exportVariable("ZAN_NO_SYNC", "1");
+    info("This runner is thrown away after the job, so zan does not wait for the disk (ZAN_NO_SYNC=1)");
+  }
   setOutput("zan-version", version3);
   const zan = path17.join(bin, `zan${EXE}`);
   const lake = path17.join(bin, `lake${EXE}`);
@@ -70373,6 +70377,9 @@ async function setup() {
   saveState("hit", hit);
   saveState("mode", mode);
   saveState("mathlib", String(mathlib));
+}
+function noSync(env) {
+  return env.RUNNER_ENVIRONMENT === "github-hosted" && env.ZAN_NO_SYNC === void 0;
 }
 function cacheMode(input) {
   const value = input.trim().toLowerCase() || "true";

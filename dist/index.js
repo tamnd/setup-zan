@@ -1072,14 +1072,14 @@ var require_util = __commonJS({
         }
         const port = url2.port != null ? url2.port : url2.protocol === "https:" ? 443 : 80;
         let origin = url2.origin != null ? url2.origin : `${url2.protocol || ""}//${url2.hostname || ""}:${port}`;
-        let path18 = url2.path != null ? url2.path : `${url2.pathname || ""}${url2.search || ""}`;
+        let path19 = url2.path != null ? url2.path : `${url2.pathname || ""}${url2.search || ""}`;
         if (origin[origin.length - 1] === "/") {
           origin = origin.slice(0, origin.length - 1);
         }
-        if (path18 && path18[0] !== "/") {
-          path18 = `/${path18}`;
+        if (path19 && path19[0] !== "/") {
+          path19 = `/${path19}`;
         }
-        return new URL(`${origin}${path18}`);
+        return new URL(`${origin}${path19}`);
       }
       if (!isHttpOrHttpsPrefixed(url2.origin || url2.protocol)) {
         throw new InvalidArgumentError("Invalid URL protocol: the URL must start with `http:` or `https:`.");
@@ -1530,39 +1530,39 @@ var require_diagnostics = __commonJS({
       });
       diagnosticsChannel.channel("undici:client:sendHeaders").subscribe((evt) => {
         const {
-          request: { method, path: path18, origin }
+          request: { method, path: path19, origin }
         } = evt;
-        debuglog("sending request to %s %s/%s", method, origin, path18);
+        debuglog("sending request to %s %s/%s", method, origin, path19);
       });
       diagnosticsChannel.channel("undici:request:headers").subscribe((evt) => {
         const {
-          request: { method, path: path18, origin },
+          request: { method, path: path19, origin },
           response: { statusCode }
         } = evt;
         debuglog(
           "received response to %s %s/%s - HTTP %d",
           method,
           origin,
-          path18,
+          path19,
           statusCode
         );
       });
       diagnosticsChannel.channel("undici:request:trailers").subscribe((evt) => {
         const {
-          request: { method, path: path18, origin }
+          request: { method, path: path19, origin }
         } = evt;
-        debuglog("trailers received from %s %s/%s", method, origin, path18);
+        debuglog("trailers received from %s %s/%s", method, origin, path19);
       });
       diagnosticsChannel.channel("undici:request:error").subscribe((evt) => {
         const {
-          request: { method, path: path18, origin },
+          request: { method, path: path19, origin },
           error: error2
         } = evt;
         debuglog(
           "request to %s %s/%s errored - %s",
           method,
           origin,
-          path18,
+          path19,
           error2.message
         );
       });
@@ -1611,9 +1611,9 @@ var require_diagnostics = __commonJS({
         });
         diagnosticsChannel.channel("undici:client:sendHeaders").subscribe((evt) => {
           const {
-            request: { method, path: path18, origin }
+            request: { method, path: path19, origin }
           } = evt;
-          debuglog("sending request to %s %s/%s", method, origin, path18);
+          debuglog("sending request to %s %s/%s", method, origin, path19);
         });
       }
       diagnosticsChannel.channel("undici:websocket:open").subscribe((evt) => {
@@ -1676,7 +1676,7 @@ var require_request = __commonJS({
     var kHandler = /* @__PURE__ */ Symbol("handler");
     var Request = class {
       constructor(origin, {
-        path: path18,
+        path: path19,
         method,
         body: body2,
         headers,
@@ -1691,11 +1691,11 @@ var require_request = __commonJS({
         expectContinue,
         servername
       }, handler) {
-        if (typeof path18 !== "string") {
+        if (typeof path19 !== "string") {
           throw new InvalidArgumentError("path must be a string");
-        } else if (path18[0] !== "/" && !(path18.startsWith("http://") || path18.startsWith("https://")) && method !== "CONNECT") {
+        } else if (path19[0] !== "/" && !(path19.startsWith("http://") || path19.startsWith("https://")) && method !== "CONNECT") {
           throw new InvalidArgumentError("path must be an absolute URL or start with a slash");
-        } else if (invalidPathRegex.test(path18)) {
+        } else if (invalidPathRegex.test(path19)) {
           throw new InvalidArgumentError("invalid request path");
         }
         if (typeof method !== "string") {
@@ -1761,7 +1761,7 @@ var require_request = __commonJS({
         this.completed = false;
         this.aborted = false;
         this.upgrade = upgrade || null;
-        this.path = query ? buildURL(path18, query) : path18;
+        this.path = query ? buildURL(path19, query) : path19;
         this.origin = origin;
         this.idempotent = idempotent == null ? method === "HEAD" || method === "GET" : idempotent;
         this.blocking = blocking == null ? false : blocking;
@@ -6466,7 +6466,7 @@ var require_client_h1 = __commonJS({
       return method !== "GET" && method !== "HEAD" && method !== "OPTIONS" && method !== "TRACE" && method !== "CONNECT";
     }
     function writeH1(client, request) {
-      const { method, path: path18, host, upgrade, blocking, reset } = request;
+      const { method, path: path19, host, upgrade, blocking, reset } = request;
       let { body: body2, headers, contentLength: contentLength2 } = request;
       const expectsPayload = method === "PUT" || method === "POST" || method === "PATCH" || method === "QUERY" || method === "PROPFIND" || method === "PROPPATCH";
       if (util6.isFormDataLike(body2)) {
@@ -6547,7 +6547,7 @@ var require_client_h1 = __commonJS({
       if (blocking) {
         socket[kBlocking] = true;
       }
-      let header = `${method} ${path18} HTTP/1.1\r
+      let header = `${method} ${path19} HTTP/1.1\r
 `;
       if (typeof host === "string") {
         header += `host: ${host}\r
@@ -7076,7 +7076,7 @@ var require_client_h2 = __commonJS({
     }
     function writeH2(client, request) {
       const session = client[kHTTP2Session];
-      const { method, path: path18, host, upgrade, expectContinue, signal, headers: reqHeaders } = request;
+      const { method, path: path19, host, upgrade, expectContinue, signal, headers: reqHeaders } = request;
       let { body: body2 } = request;
       if (upgrade) {
         util6.errorRequest(client, request, new Error("Upgrade not supported for H2"));
@@ -7173,7 +7173,7 @@ var require_client_h2 = __commonJS({
         });
         return true;
       }
-      headers[HTTP2_HEADER_PATH] = path18;
+      headers[HTTP2_HEADER_PATH] = path19;
       headers[HTTP2_HEADER_SCHEME] = "https";
       const expectsPayload = method === "PUT" || method === "POST" || method === "PATCH";
       if (body2 && typeof body2.read === "function") {
@@ -7526,10 +7526,10 @@ var require_redirect_handler = __commonJS({
           return this.handler.onHeaders(statusCode, headers, resume, statusText);
         }
         const { origin, pathname, search } = util6.parseURL(new URL(this.location, this.opts.origin && new URL(this.opts.path, this.opts.origin)));
-        const path18 = search ? `${pathname}${search}` : pathname;
+        const path19 = search ? `${pathname}${search}` : pathname;
         const crossOrigin = !this.opts.origin || new URL(this.opts.origin).origin !== origin;
         this.opts.headers = cleanRequestHeaders(this.opts.headers, statusCode === 303, crossOrigin);
-        this.opts.path = path18;
+        this.opts.path = path19;
         if (crossOrigin && this.opts.servername != null) {
           this.opts.servername = null;
         }
@@ -8771,10 +8771,10 @@ var require_proxy_agent = __commonJS({
         };
         const {
           origin,
-          path: path18 = "/",
+          path: path19 = "/",
           headers = {}
         } = opts;
-        opts.path = origin + path18;
+        opts.path = origin + path19;
         if (!("host" in headers) && !("Host" in headers)) {
           const { host } = new URL3(origin);
           headers.host = host;
@@ -10756,20 +10756,20 @@ var require_mock_utils = __commonJS({
       }
       return true;
     }
-    function safeUrl(path18) {
-      if (typeof path18 !== "string") {
-        return path18;
+    function safeUrl(path19) {
+      if (typeof path19 !== "string") {
+        return path19;
       }
-      const pathSegments = path18.split("?");
+      const pathSegments = path19.split("?");
       if (pathSegments.length !== 2) {
-        return path18;
+        return path19;
       }
       const qp = new URLSearchParams(pathSegments.pop());
       qp.sort();
       return [...pathSegments, qp.toString()].join("?");
     }
-    function matchKey(mockDispatch2, { path: path18, method, body: body2, headers }) {
-      const pathMatch = matchValue(mockDispatch2.path, path18);
+    function matchKey(mockDispatch2, { path: path19, method, body: body2, headers }) {
+      const pathMatch = matchValue(mockDispatch2.path, path19);
       const methodMatch = matchValue(mockDispatch2.method, method);
       const bodyMatch = typeof mockDispatch2.body !== "undefined" ? matchValue(mockDispatch2.body, body2) : true;
       const headersMatch = matchHeaders(mockDispatch2, headers);
@@ -10791,7 +10791,7 @@ var require_mock_utils = __commonJS({
     function getMockDispatch(mockDispatches, key) {
       const basePath = key.query ? buildURL(key.path, key.query) : key.path;
       const resolvedPath = typeof basePath === "string" ? safeUrl(basePath) : basePath;
-      let matchedMockDispatches = mockDispatches.filter(({ consumed }) => !consumed).filter(({ path: path18 }) => matchValue(safeUrl(path18), resolvedPath));
+      let matchedMockDispatches = mockDispatches.filter(({ consumed }) => !consumed).filter(({ path: path19 }) => matchValue(safeUrl(path19), resolvedPath));
       if (matchedMockDispatches.length === 0) {
         throw new MockNotMatchedError(`Mock dispatch not matched for path '${resolvedPath}'`);
       }
@@ -10829,9 +10829,9 @@ var require_mock_utils = __commonJS({
       }
     }
     function buildKey(opts) {
-      const { path: path18, method, body: body2, headers, query } = opts;
+      const { path: path19, method, body: body2, headers, query } = opts;
       return {
-        path: path18,
+        path: path19,
         method,
         body: body2,
         headers,
@@ -11294,10 +11294,10 @@ var require_pending_interceptors_formatter = __commonJS({
       }
       format(pendingInterceptors) {
         const withPrettyHeaders = pendingInterceptors.map(
-          ({ method, path: path18, data: { statusCode }, persist, times, timesInvoked, origin }) => ({
+          ({ method, path: path19, data: { statusCode }, persist, times, timesInvoked, origin }) => ({
             Method: method,
             Origin: origin,
-            Path: path18,
+            Path: path19,
             "Status code": statusCode,
             Persistent: persist ? PERSISTENT : NOT_PERSISTENT,
             Invocations: timesInvoked,
@@ -16185,9 +16185,9 @@ var require_util6 = __commonJS({
         }
       }
     }
-    function validateCookiePath(path18) {
-      for (let i = 0; i < path18.length; ++i) {
-        const code = path18.charCodeAt(i);
+    function validateCookiePath(path19) {
+      for (let i = 0; i < path19.length; ++i) {
+        const code = path19.charCodeAt(i);
         if (code < 32 || // exclude CTLs (0-31)
         code > 126 || // exclude DEL and non-ascii
         code === 59) {
@@ -19119,11 +19119,11 @@ var require_undici = __commonJS({
           if (typeof opts.path !== "string") {
             throw new InvalidArgumentError("invalid opts.path");
           }
-          let path18 = opts.path;
+          let path19 = opts.path;
           if (!opts.path.startsWith("/")) {
-            path18 = `/${path18}`;
+            path19 = `/${path19}`;
           }
-          url2 = new URL(util6.parseOrigin(url2).origin + path18);
+          url2 = new URL(util6.parseOrigin(url2).origin + path19);
         } else {
           if (!opts) {
             opts = typeof url2 === "object" ? url2 : {};
@@ -29087,9 +29087,9 @@ function getState(name) {
 
 // src/setup.ts
 var crypto6 = __toESM(require("node:crypto"));
-var fs11 = __toESM(require("node:fs"));
+var fs12 = __toESM(require("node:fs"));
 var os9 = __toESM(require("node:os"));
-var path16 = __toESM(require("node:path"));
+var path17 = __toESM(require("node:path"));
 
 // node_modules/@actions/cache/lib/cache.js
 var path12 = __toESM(require("path"), 1);
@@ -31659,8 +31659,8 @@ var Pattern = class _Pattern {
 
 // node_modules/@actions/glob/lib/internal-search-state.js
 var SearchState = class {
-  constructor(path18, level) {
-    this.path = path18;
+  constructor(path19, level) {
+    this.path = path19;
     this.level = level;
   }
 };
@@ -36760,15 +36760,15 @@ function getRequestUrl(baseUri, operationSpec, operationArguments, fallbackObjec
   let isAbsolutePath = false;
   let requestUrl = replaceAll(baseUri, urlReplacements);
   if (operationSpec.path) {
-    let path18 = replaceAll(operationSpec.path, urlReplacements);
-    if (operationSpec.path === "/{nextLink}" && path18.startsWith("/")) {
-      path18 = path18.substring(1);
+    let path19 = replaceAll(operationSpec.path, urlReplacements);
+    if (operationSpec.path === "/{nextLink}" && path19.startsWith("/")) {
+      path19 = path19.substring(1);
     }
-    if (isAbsoluteUrl(path18)) {
-      requestUrl = path18;
+    if (isAbsoluteUrl(path19)) {
+      requestUrl = path19;
       isAbsolutePath = true;
     } else {
-      requestUrl = appendPath(requestUrl, path18);
+      requestUrl = appendPath(requestUrl, path19);
     }
   }
   const { queryParams, sequenceParams } = calculateQueryParameters(operationSpec, operationArguments, fallbackObject);
@@ -36814,9 +36814,9 @@ function appendPath(url2, pathToAppend) {
   }
   const searchStart = pathToAppend.indexOf("?");
   if (searchStart !== -1) {
-    const path18 = pathToAppend.substring(0, searchStart);
+    const path19 = pathToAppend.substring(0, searchStart);
     const search = pathToAppend.substring(searchStart + 1);
-    newPath = newPath + path18;
+    newPath = newPath + path19;
     if (search) {
       parsedUrl.search = parsedUrl.search ? `${parsedUrl.search}&${search}` : search;
     }
@@ -39696,16 +39696,16 @@ var MatcherView = class {
    * @returns {string|undefined}
    */
   getCurrentTag() {
-    const path18 = this._matcher.path;
-    return path18.length > 0 ? path18[path18.length - 1].tag : void 0;
+    const path19 = this._matcher.path;
+    return path19.length > 0 ? path19[path19.length - 1].tag : void 0;
   }
   /**
    * Get current namespace.
    * @returns {string|undefined}
    */
   getCurrentNamespace() {
-    const path18 = this._matcher.path;
-    return path18.length > 0 ? path18[path18.length - 1].namespace : void 0;
+    const path19 = this._matcher.path;
+    return path19.length > 0 ? path19[path19.length - 1].namespace : void 0;
   }
   /**
    * Get current node's attribute value.
@@ -39713,9 +39713,9 @@ var MatcherView = class {
    * @returns {*}
    */
   getAttrValue(attrName) {
-    const path18 = this._matcher.path;
-    if (path18.length === 0) return void 0;
-    return path18[path18.length - 1].values?.[attrName];
+    const path19 = this._matcher.path;
+    if (path19.length === 0) return void 0;
+    return path19[path19.length - 1].values?.[attrName];
   }
   /**
    * Check if current node has an attribute.
@@ -39723,9 +39723,9 @@ var MatcherView = class {
    * @returns {boolean}
    */
   hasAttr(attrName) {
-    const path18 = this._matcher.path;
-    if (path18.length === 0) return false;
-    const current = path18[path18.length - 1];
+    const path19 = this._matcher.path;
+    if (path19.length === 0) return false;
+    const current = path19[path19.length - 1];
     return current.values !== void 0 && attrName in current.values;
   }
   /**
@@ -39751,18 +39751,18 @@ var MatcherView = class {
    * @returns {number}
    */
   getPosition() {
-    const path18 = this._matcher.path;
-    if (path18.length === 0) return -1;
-    return path18[path18.length - 1].position ?? 0;
+    const path19 = this._matcher.path;
+    if (path19.length === 0) return -1;
+    return path19[path19.length - 1].position ?? 0;
   }
   /**
    * Get current node's repeat counter (occurrence count of this tag name).
    * @returns {number}
    */
   getCounter() {
-    const path18 = this._matcher.path;
-    if (path18.length === 0) return -1;
-    return path18[path18.length - 1].counter ?? 0;
+    const path19 = this._matcher.path;
+    if (path19.length === 0) return -1;
+    return path19[path19.length - 1].counter ?? 0;
   }
   /**
    * Get current node's sibling index (alias for getPosition).
@@ -43012,11 +43012,11 @@ var NativeCRC64 = (() => {
       throw new Error("Module.ENVIRONMENT has been deprecated. To force the environment, use the ENVIRONMENT compile-time option (for example, -sENVIRONMENT=web or -sENVIRONMENT=node)");
     }
     var scriptDirectory = "";
-    function locateFile(path18) {
+    function locateFile(path19) {
       if (Module["locateFile"]) {
-        return Module["locateFile"](path18, scriptDirectory);
+        return Module["locateFile"](path19, scriptDirectory);
       }
-      return scriptDirectory + path18;
+      return scriptDirectory + path19;
     }
     var read_, readAsync, readBinary, setWindowTitle;
     function logExceptionOnExit(e) {
@@ -46069,9 +46069,9 @@ var StorageSharedKeyCredentialPolicy = class extends CredentialPolicy {
    * @param request -
    */
   getCanonicalizedResourceString(request) {
-    const path18 = getURLPath(request.url) || "/";
+    const path19 = getURLPath(request.url) || "/";
     let canonicalizedResourceString = "";
-    canonicalizedResourceString += `/${this.factory.accountName}${path18}`;
+    canonicalizedResourceString += `/${this.factory.accountName}${path19}`;
     const queries = getURLQueries(request.url);
     const lowercaseQueries = {};
     if (queries) {
@@ -46553,9 +46553,9 @@ function storageSharedKeyCredentialPolicy(options) {
     return canonicalizedHeadersStringToSign;
   }
   function getCanonicalizedResourceString(request) {
-    const path18 = getURLPath(request.url) || "/";
+    const path19 = getURLPath(request.url) || "/";
     let canonicalizedResourceString = "";
-    canonicalizedResourceString += `/${options.accountName}${path18}`;
+    canonicalizedResourceString += `/${options.accountName}${path19}`;
     const queries = getURLQueries(request.url);
     const lowercaseQueries = {};
     if (queries) {
@@ -60499,10 +60499,10 @@ var StorageContextClient = class extends StorageClient {
 // node_modules/@azure/storage-blob/dist/esm/utils/utils.common.js
 function escapeURLPath(url2) {
   const urlParsed = new URL(url2);
-  let path18 = urlParsed.pathname;
-  path18 = path18 || "/";
-  path18 = escape2(path18);
-  urlParsed.pathname = path18;
+  let path19 = urlParsed.pathname;
+  path19 = path19 || "/";
+  path19 = escape2(path19);
+  urlParsed.pathname = path19;
   return urlParsed.toString();
 }
 function getProxyUriFromDevConnString(connectionString) {
@@ -60587,9 +60587,9 @@ function escape2(text) {
 }
 function appendToURLPath(url2, name) {
   const urlParsed = new URL(url2);
-  let path18 = urlParsed.pathname;
-  path18 = path18 ? path18.endsWith("/") ? `${path18}${name}` : `${path18}/${name}` : name;
-  urlParsed.pathname = path18;
+  let path19 = urlParsed.pathname;
+  path19 = path19 ? path19.endsWith("/") ? `${path19}${name}` : `${path19}/${name}` : name;
+  urlParsed.pathname = path19;
   return urlParsed.toString();
 }
 function setURLParameter2(url2, name, value) {
@@ -69598,65 +69598,140 @@ function saveCacheV2(paths_1, key_1, options_1) {
   });
 }
 
-// src/project.ts
-var crypto3 = __toESM(require("node:crypto"));
+// src/manifest.ts
 var fs8 = __toESM(require("node:fs"));
 var path13 = __toESM(require("node:path"));
-function readToolchain(project) {
-  const file = path13.join(project, "lean-toolchain");
-  if (!fs8.existsSync(file)) {
+function inside(parent, child2) {
+  const rel = path13.relative(parent, child2);
+  return rel === "" || !rel.startsWith("..") && !path13.isAbsolute(rel);
+}
+function isPackageName(name) {
+  return typeof name === "string" && name !== "" && name !== "." && name !== ".." && !/[/\\:\0]/.test(name);
+}
+function isRev(rev) {
+  return typeof rev === "string" && /^([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$/.test(rev);
+}
+function isUrl(url2) {
+  return typeof url2 === "string" && url2 !== "" && !url2.startsWith("-") && !url2.includes("\0");
+}
+function isSubDir(sub) {
+  if (sub === void 0 || sub === null || sub === "") {
+    return true;
+  }
+  if (typeof sub !== "string" || sub.includes("\0") || path13.isAbsolute(sub) || /^[A-Za-z]:/.test(sub)) {
+    return false;
+  }
+  return sub.split(/[/\\]/).every((part) => part !== "" && part !== "." && part !== "..");
+}
+function readManifest(project) {
+  try {
+    const value = JSON.parse(fs8.readFileSync(path13.join(project, "lake-manifest.json"), "utf8"));
+    return typeof value === "object" && value !== null ? value : void 0;
+  } catch {
     return void 0;
   }
-  const toolchain = fs8.readFileSync(file, "utf8").trim();
+}
+function rawPackages(manifest) {
+  const list = manifest?.packages;
+  return Array.isArray(list) ? list.filter((p) => typeof p === "object" && p !== null) : [];
+}
+function packagesDir(project, manifest) {
+  const value = manifest?.packagesDir ?? path13.join(".lake", "packages");
+  if (typeof value !== "string" || value === "") {
+    return void 0;
+  }
+  const dir = path13.resolve(project, value);
+  return inside(project, dir) && dir !== path13.resolve(project) ? dir : void 0;
+}
+function gitPackages(project, manifest) {
+  const ok3 = [];
+  const rejected = [];
+  const dir = packagesDir(project, manifest);
+  for (const p of rawPackages(manifest)) {
+    if (p.type !== "git") {
+      continue;
+    }
+    const label = typeof p.name === "string" ? p.name : "a package with no name";
+    if (!dir || !isPackageName(p.name) || !isRev(p.rev) || !isUrl(p.url)) {
+      rejected.push(label);
+      continue;
+    }
+    const target = path13.join(dir, p.name);
+    if (path13.dirname(target) !== dir) {
+      rejected.push(label);
+      continue;
+    }
+    ok3.push({ name: p.name, url: p.url, rev: p.rev, target });
+  }
+  return { ok: ok3, rejected };
+}
+function packageDirs(project) {
+  const dirs = /* @__PURE__ */ new Map();
+  const manifest = readManifest(project);
+  const dir = packagesDir(project, manifest);
+  if (!dir) {
+    return dirs;
+  }
+  const add = (name, sub) => {
+    if (!isPackageName(name) || !isSubDir(sub)) {
+      return;
+    }
+    const clone = path13.join(dir, name);
+    const root = path13.join(clone, typeof sub === "string" ? sub : "");
+    if (path13.dirname(clone) === dir && inside(clone, root)) {
+      dirs.set(name, root);
+    }
+  };
+  if (manifest && Array.isArray(manifest.packages)) {
+    for (const p of rawPackages(manifest)) {
+      add(p.name, p.subDir);
+    }
+  } else if (fs8.existsSync(dir)) {
+    for (const entry of fs8.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        add(entry.name, void 0);
+      }
+    }
+  }
+  return dirs;
+}
+
+// src/project.ts
+var crypto3 = __toESM(require("node:crypto"));
+var fs9 = __toESM(require("node:fs"));
+var path14 = __toESM(require("node:path"));
+function readToolchain(project) {
+  const file = path14.join(project, "lean-toolchain");
+  if (!fs9.existsSync(file)) {
+    return void 0;
+  }
+  const toolchain = fs9.readFileSync(file, "utf8").trim();
   return toolchain === "" ? void 0 : toolchain;
 }
 function manifestPackages(file) {
-  if (!fs8.existsSync(file)) {
+  if (!fs9.existsSync(file)) {
     return [];
   }
   try {
-    const manifest = JSON.parse(fs8.readFileSync(file, "utf8"));
+    const manifest = JSON.parse(fs9.readFileSync(file, "utf8"));
     return (manifest.packages ?? []).map((p) => p.name ?? "").filter((n) => n !== "");
   } catch {
     return [];
   }
 }
 function usesMathlib(project) {
-  return manifestPackages(path13.join(project, "lake-manifest.json")).some((n) => n.toLowerCase() === "mathlib");
+  return manifestPackages(path14.join(project, "lake-manifest.json")).some((n) => n.toLowerCase() === "mathlib");
 }
 function mathlibPackages(project) {
-  const mathlib = path13.join(project, ".lake", "packages", "mathlib");
-  return /* @__PURE__ */ new Set(["mathlib", ...manifestPackages(path13.join(mathlib, "lake-manifest.json"))]);
-}
-function packageDirs(project) {
-  const dirs = /* @__PURE__ */ new Map();
-  const file = path13.join(project, "lake-manifest.json");
-  let manifest;
-  try {
-    manifest = JSON.parse(fs8.readFileSync(file, "utf8"));
-  } catch {
-    manifest = void 0;
-  }
-  const packages = path13.resolve(project, manifest?.packagesDir ?? path13.join(".lake", "packages"));
-  if (manifest?.packages) {
-    for (const p of manifest.packages) {
-      if (p.name) {
-        dirs.set(p.name, path13.join(packages, p.name, p.subDir ?? ""));
-      }
-    }
-  } else if (fs8.existsSync(packages)) {
-    for (const name of fs8.readdirSync(packages)) {
-      dirs.set(name, path13.join(packages, name));
-    }
-  }
-  return dirs;
+  const mathlib = path14.join(project, ".lake", "packages", "mathlib");
+  return /* @__PURE__ */ new Set(["mathlib", ...manifestPackages(path14.join(mathlib, "lake-manifest.json"))]);
 }
 function cacheKeys(project, toolchain, suffix) {
   const short = (text) => crypto3.createHash("sha256").update(text).digest("hex").slice(0, 16);
-  const manifest = path13.join(project, "lake-manifest.json");
-  const lock = fs8.existsSync(manifest) ? short(fs8.readFileSync(manifest, "utf8")) : "none";
+  const manifest = path14.join(project, "lake-manifest.json");
+  const lock = fs9.existsSync(manifest) ? short(fs9.readFileSync(manifest, "utf8")) : "none";
   const workspace = process.env.GITHUB_WORKSPACE ?? process.cwd();
-  const where2 = short(path13.relative(workspace, project).split(path13.sep).join("/"));
+  const where2 = short(path14.relative(workspace, project).split(path14.sep).join("/"));
   const name = toolchain.replace(/[^A-Za-z0-9._-]+/g, "-");
   const extra = suffix.trim() === "" ? "" : `${suffix.trim()}-`;
   const base = `setup-zan-v1-${process.platform}-${process.arch}-${where2}-${name}-${extra}`;
@@ -69667,22 +69742,22 @@ function cacheKeys(project, toolchain, suffix) {
   };
 }
 function move(from, to) {
-  fs8.mkdirSync(path13.dirname(to), { recursive: true });
+  fs9.mkdirSync(path14.dirname(to), { recursive: true });
   try {
-    fs8.renameSync(from, to);
+    fs9.renameSync(from, to);
   } catch {
-    fs8.cpSync(from, to, { recursive: true, verbatimSymlinks: true });
-    fs8.rmSync(from, { recursive: true, force: true });
+    fs9.cpSync(from, to, { recursive: true, verbatimSymlinks: true });
+    fs9.rmSync(from, { recursive: true, force: true });
   }
 }
 function size(dir) {
   let total = 0;
-  for (const entry of fs8.readdirSync(dir, { withFileTypes: true })) {
-    const file = path13.join(dir, entry.name);
+  for (const entry of fs9.readdirSync(dir, { withFileTypes: true })) {
+    const file = path14.join(dir, entry.name);
     if (entry.isDirectory()) {
       total += size(file);
     } else if (entry.isFile()) {
-      total += fs8.statSync(file).size;
+      total += fs9.statSync(file).size;
     }
   }
   return total;
@@ -69710,19 +69785,19 @@ function run(program, args, cwd, quiet = false) {
 
 // src/zan.ts
 var crypto5 = __toESM(require("node:crypto"));
-var fs10 = __toESM(require("node:fs"));
-var path15 = __toESM(require("node:path"));
+var fs11 = __toESM(require("node:fs"));
+var path16 = __toESM(require("node:path"));
 
 // node_modules/@actions/tool-cache/lib/tool-cache.js
 var crypto4 = __toESM(require("crypto"), 1);
-var fs9 = __toESM(require("fs"), 1);
+var fs10 = __toESM(require("fs"), 1);
 
 // node_modules/@actions/tool-cache/lib/manifest.js
 var semver2 = __toESM(require_semver2(), 1);
 
 // node_modules/@actions/tool-cache/lib/tool-cache.js
 var os8 = __toESM(require("os"), 1);
-var path14 = __toESM(require("path"), 1);
+var path15 = __toESM(require("path"), 1);
 var semver3 = __toESM(require_semver2(), 1);
 var stream2 = __toESM(require("stream"), 1);
 var util5 = __toESM(require("util"), 1);
@@ -69838,8 +69913,8 @@ var IS_MAC = process.platform === "darwin";
 var userAgent = "actions/tool-cache";
 function downloadTool(url2, dest, auth, headers) {
   return __awaiter20(this, void 0, void 0, function* () {
-    dest = dest || path14.join(_getTempDirectory(), crypto4.randomUUID());
-    yield mkdirP(path14.dirname(dest));
+    dest = dest || path15.join(_getTempDirectory(), crypto4.randomUUID());
+    yield mkdirP(path15.dirname(dest));
     debug(`Downloading ${url2}`);
     debug(`Destination ${dest}`);
     const maxAttempts = 3;
@@ -69860,7 +69935,7 @@ function downloadTool(url2, dest, auth, headers) {
 }
 function downloadToolAttempt(url2, dest, auth, headers) {
   return __awaiter20(this, void 0, void 0, function* () {
-    if (fs9.existsSync(dest)) {
+    if (fs10.existsSync(dest)) {
       throw new Error(`Destination file path ${dest} already exists`);
     }
     const http3 = new HttpClient(userAgent, [], {
@@ -69884,7 +69959,7 @@ function downloadToolAttempt(url2, dest, auth, headers) {
     const readStream = responseMessageFactory();
     let succeeded = false;
     try {
-      yield pipeline3(readStream, fs9.createWriteStream(dest));
+      yield pipeline3(readStream, fs10.createWriteStream(dest));
       debug("download complete");
       succeeded = true;
       return dest;
@@ -70020,12 +70095,12 @@ function cacheDir(sourceDir, tool, version3, arch3) {
     arch3 = arch3 || os8.arch();
     debug(`Caching tool ${tool} ${version3} ${arch3}`);
     debug(`source dir: ${sourceDir}`);
-    if (!fs9.statSync(sourceDir).isDirectory()) {
+    if (!fs10.statSync(sourceDir).isDirectory()) {
       throw new Error("sourceDir is not a directory");
     }
     const destPath = yield _createToolPath(tool, version3, arch3);
-    for (const itemName of fs9.readdirSync(sourceDir)) {
-      const s = path14.join(sourceDir, itemName);
+    for (const itemName of fs10.readdirSync(sourceDir)) {
+      const s = path15.join(sourceDir, itemName);
       yield cp(s, destPath, { recursive: true });
     }
     _completeToolPath(tool, version3, arch3);
@@ -70048,9 +70123,9 @@ function find(toolName, versionSpec, arch3) {
   let toolPath = "";
   if (versionSpec) {
     versionSpec = semver3.clean(versionSpec) || "";
-    const cachePath = path14.join(_getCacheDirectory(), toolName, versionSpec, arch3);
+    const cachePath = path15.join(_getCacheDirectory(), toolName, versionSpec, arch3);
     debug(`checking cache: ${cachePath}`);
-    if (fs9.existsSync(cachePath) && fs9.existsSync(`${cachePath}.complete`)) {
+    if (fs10.existsSync(cachePath) && fs10.existsSync(`${cachePath}.complete`)) {
       debug(`Found tool in cache ${toolName} ${versionSpec} ${arch3}`);
       toolPath = cachePath;
     } else {
@@ -70062,13 +70137,13 @@ function find(toolName, versionSpec, arch3) {
 function findAllVersions(toolName, arch3) {
   const versions = [];
   arch3 = arch3 || os8.arch();
-  const toolPath = path14.join(_getCacheDirectory(), toolName);
-  if (fs9.existsSync(toolPath)) {
-    const children = fs9.readdirSync(toolPath);
+  const toolPath = path15.join(_getCacheDirectory(), toolName);
+  if (fs10.existsSync(toolPath)) {
+    const children = fs10.readdirSync(toolPath);
     for (const child2 of children) {
       if (isExplicitVersion(child2)) {
-        const fullPath = path14.join(toolPath, child2, arch3 || "");
-        if (fs9.existsSync(fullPath) && fs9.existsSync(`${fullPath}.complete`)) {
+        const fullPath = path15.join(toolPath, child2, arch3 || "");
+        if (fs10.existsSync(fullPath) && fs10.existsSync(`${fullPath}.complete`)) {
           versions.push(child2);
         }
       }
@@ -70079,7 +70154,7 @@ function findAllVersions(toolName, arch3) {
 function _createExtractFolder(dest) {
   return __awaiter20(this, void 0, void 0, function* () {
     if (!dest) {
-      dest = path14.join(_getTempDirectory(), crypto4.randomUUID());
+      dest = path15.join(_getTempDirectory(), crypto4.randomUUID());
     }
     yield mkdirP(dest);
     return dest;
@@ -70087,7 +70162,7 @@ function _createExtractFolder(dest) {
 }
 function _createToolPath(tool, version3, arch3) {
   return __awaiter20(this, void 0, void 0, function* () {
-    const folderPath = path14.join(_getCacheDirectory(), tool, semver3.clean(version3) || version3, arch3 || "");
+    const folderPath = path15.join(_getCacheDirectory(), tool, semver3.clean(version3) || version3, arch3 || "");
     debug(`destination ${folderPath}`);
     const markerPath = `${folderPath}.complete`;
     yield rmRF(folderPath);
@@ -70097,9 +70172,9 @@ function _createToolPath(tool, version3, arch3) {
   });
 }
 function _completeToolPath(tool, version3, arch3) {
-  const folderPath = path14.join(_getCacheDirectory(), tool, semver3.clean(version3) || version3, arch3 || "");
+  const folderPath = path15.join(_getCacheDirectory(), tool, semver3.clean(version3) || version3, arch3 || "");
   const markerPath = `${folderPath}.complete`;
-  fs9.writeFileSync(markerPath, "");
+  fs10.writeFileSync(markerPath, "");
   debug("finished caching tool");
 }
 function isExplicitVersion(versionSpec) {
@@ -70201,19 +70276,19 @@ async function installZan(version3) {
     info(`Downloading ${base}/${archive}`);
     const file = await downloadTool(`${base}/${archive}`);
     const sums = await downloadTool(`${base}/sha256.sum`);
-    checkSum(file, archive, fs10.readFileSync(sums, "utf8"));
+    checkSum(file, archive, fs11.readFileSync(sums, "utf8"));
     const extracted = archive.endsWith(".zip") ? await extractZip(file) : await extractTar2(file);
-    const inner = path15.join(extracted, archive.replace(/\.(zip|tar\.gz)$/, ""));
+    const inner = path16.join(extracted, archive.replace(/\.(zip|tar\.gz)$/, ""));
     dir = await cacheDir(inner, "zan", version3, process.arch);
   }
-  const zan = path15.join(dir, `zan${EXE}`);
+  const zan = path16.join(dir, `zan${EXE}`);
   for (const name of PROXIES) {
-    const proxy = path15.join(dir, name + EXE);
-    if (!fs10.existsSync(proxy)) {
+    const proxy = path16.join(dir, name + EXE);
+    if (!fs11.existsSync(proxy)) {
       try {
-        fs10.linkSync(zan, proxy);
+        fs11.linkSync(zan, proxy);
       } catch {
-        fs10.copyFileSync(zan, proxy);
+        fs11.copyFileSync(zan, proxy);
       }
     }
   }
@@ -70230,7 +70305,7 @@ function checkSum(file, name, sums) {
   if (!expected) {
     throw new Error(`sha256.sum of the release has no line for ${name}`);
   }
-  const actual = crypto5.createHash("sha256").update(fs10.readFileSync(file)).digest("hex");
+  const actual = crypto5.createHash("sha256").update(fs11.readFileSync(file)).digest("hex");
   if (actual !== expected) {
     throw new Error(`the SHA-256 of ${name} is ${actual}, but the release says ${expected}`);
   }
@@ -70240,8 +70315,8 @@ function checkSum(file, name, sums) {
 // src/setup.ts
 async function setup() {
   const workspace = process.env.GITHUB_WORKSPACE ?? process.cwd();
-  const project = path16.resolve(workspace, getInput("working-directory") || ".");
-  if (!fs11.existsSync(project)) {
+  const project = path17.resolve(workspace, getInput("working-directory") || ".");
+  if (!fs12.existsSync(project)) {
     throw new Error(`the working directory ${project} does not exist`);
   }
   const version3 = await resolveVersion(getInput("version"), getInput("github-token"));
@@ -70249,8 +70324,8 @@ async function setup() {
   addPath(bin);
   exportVariable("ZAN_NO_PROGRESS", "1");
   setOutput("zan-version", version3);
-  const zan = path16.join(bin, `zan${EXE}`);
-  const lake = path16.join(bin, `lake${EXE}`);
+  const zan = path17.join(bin, `zan${EXE}`);
+  const lake = path17.join(bin, `lake${EXE}`);
   const override = getInput("toolchain").trim();
   if (override) {
     exportVariable("ZAN_TOOLCHAIN", override);
@@ -70264,7 +70339,7 @@ async function setup() {
     return;
   }
   const mode = cacheMode(getInput("cache"));
-  const stage = path16.join(
+  const stage = path17.join(
     process.env.RUNNER_TEMP ?? os9.tmpdir(),
     "setup-zan",
     crypto6.createHash("sha256").update(project).digest("hex").slice(0, 12)
@@ -70275,10 +70350,17 @@ async function setup() {
     hit = await group("Restore the build", () => restore(stage, key, restoreKeys, project));
   }
   setOutput("cache-hit", hit);
-  await group(
-    `Install ${toolchain} and get the packages`,
-    () => Promise.all([run(zan, ["toolchain", "install", toolchain], project), fetchPackages(project)])
-  );
+  await group(`Install ${toolchain} and get the packages`, async () => {
+    const [install, fetch2] = await Promise.allSettled([
+      run(zan, ["toolchain", "install", toolchain], project),
+      fetchPackages(project)
+    ]);
+    for (const result of [install, fetch2]) {
+      if (result.status === "rejected") {
+        throw result.reason;
+      }
+    }
+  });
   const mathlib = wantMathlib(getInput("mathlib-cache"), project);
   setOutput("mathlib", String(mathlib));
   if (mathlib) {
@@ -70305,11 +70387,11 @@ function cacheMode(input) {
 }
 function fromFork() {
   const file = process.env.GITHUB_EVENT_PATH;
-  if (!file || !fs11.existsSync(file)) {
+  if (!file || !fs12.existsSync(file)) {
     return false;
   }
   try {
-    const event = JSON.parse(fs11.readFileSync(file, "utf8"));
+    const event = JSON.parse(fs12.readFileSync(file, "utf8"));
     const head = event.pull_request?.head?.repo?.full_name;
     return head !== void 0 && head !== process.env.GITHUB_REPOSITORY;
   } catch {
@@ -70327,41 +70409,34 @@ function wantMathlib(input, project) {
   return value === "true";
 }
 async function fetchPackages(project) {
-  const file = path16.join(project, "lake-manifest.json");
-  if (!fs11.existsSync(file)) {
-    info("The project has no lake-manifest.json");
+  const manifest = readManifest(project);
+  if (!manifest) {
+    info("The project has no lake-manifest.json that the action can read, so Lake gets the packages");
     return;
   }
-  let manifest;
-  try {
-    manifest = JSON.parse(fs11.readFileSync(file, "utf8"));
-  } catch {
-    info("lake-manifest.json is not valid JSON, so Lake gets the packages");
-    return;
+  const { ok: ok3, rejected } = gitPackages(project, manifest);
+  for (const name of rejected) {
+    info(`${name}: the manifest entry is not one that the action fetches. Lake gets this package`);
   }
-  const dir = path16.resolve(project, manifest.packagesDir ?? path16.join(".lake", "packages"));
-  const work = (manifest.packages ?? []).filter(
-    (p) => p.type === "git" && p.name && p.url && p.rev && !fs11.existsSync(path16.join(dir, p.name))
-  );
+  const work = ok3.filter((p) => !fs12.existsSync(p.target));
   await Promise.all(
     work.map(async (p) => {
-      const target = path16.join(dir, p.name);
       try {
-        fs11.mkdirSync(target, { recursive: true });
-        await run("git", ["-c", "init.defaultBranch=main", "init", "--quiet"], target);
-        await run("git", ["remote", "add", "origin", p.url], target);
-        await run("git", ["fetch", "--quiet", "--depth", "1", "origin", p.rev], target);
-        await run("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", "FETCH_HEAD"], target);
+        fs12.mkdirSync(p.target, { recursive: true });
+        await run("git", ["-c", "init.defaultBranch=main", "init", "--quiet"], p.target);
+        await run("git", ["remote", "add", "--", "origin", p.url], p.target);
+        await run("git", ["fetch", "--quiet", "--depth", "1", "--", "origin", p.rev], p.target);
+        await run("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", p.rev, "--"], p.target);
         info(`${p.name}: ${p.url} at ${p.rev}`);
       } catch (err) {
-        fs11.rmSync(target, { recursive: true, force: true });
+        fs12.rmSync(p.target, { recursive: true, force: true });
         info(`${p.name}: ${err instanceof Error ? err.message : String(err)}. Lake gets this package`);
       }
     })
   );
 }
 async function restore(stage, key, restoreKeys, project) {
-  fs11.rmSync(stage, { recursive: true, force: true });
+  fs12.rmSync(stage, { recursive: true, force: true });
   let found;
   try {
     found = await restoreCache([stage], key, restoreKeys);
@@ -70373,23 +70448,23 @@ async function restore(stage, key, restoreKeys, project) {
     return "none";
   }
   info(`Restored ${mib(size(stage))} from ${found}`);
-  const build = path16.join(stage, "build");
-  const target = path16.join(project, ".lake", "build");
-  if (fs11.existsSync(build) && !fs11.existsSync(target)) {
+  const build = path17.join(stage, "build");
+  const target = path17.join(project, ".lake", "build");
+  if (fs12.existsSync(build) && !fs12.existsSync(target)) {
     move(build, target);
     info("Restored the build of the project");
-  } else if (!fs11.existsSync(build)) {
-    info(`The cache has no build of the project, only: ${fs11.readdirSync(stage).join(", ")}`);
+  } else if (!fs12.existsSync(build)) {
+    info(`The cache has no build of the project, only: ${fs12.readdirSync(stage).join(", ")}`);
   }
   return found === key ? "exact" : "partial";
 }
 async function placePackages(stage, project, lake) {
-  const restored = path16.join(stage, "packages");
-  if (!fs11.existsSync(restored)) {
+  const restored = path17.join(stage, "packages");
+  if (!fs12.existsSync(restored)) {
     return;
   }
-  const names = fs11.readdirSync(restored);
-  const missing = (dirs2) => names.some((name) => !dirs2.has(name) || !fs11.existsSync(dirs2.get(name)));
+  const names = fs12.readdirSync(restored).filter((name) => isPackageName(name));
+  const missing = (dirs2) => names.some((name) => !dirs2.has(name) || !fs12.existsSync(dirs2.get(name)));
   let dirs = packageDirs(project);
   if (missing(dirs)) {
     try {
@@ -70402,21 +70477,21 @@ async function placePackages(stage, project, lake) {
   }
   for (const name of names) {
     const root = dirs.get(name);
-    if (!root || !fs11.existsSync(root)) {
+    if (!root || !fs12.existsSync(root)) {
       info(`The project has no package ${name} now, so its build is not used`);
       continue;
     }
-    const target = path16.join(root, ".lake", "build");
-    if (!fs11.existsSync(target)) {
-      move(path16.join(restored, name), target);
+    const target = path17.join(root, ".lake", "build");
+    if (!fs12.existsSync(target)) {
+      move(path17.join(restored, name), target);
       info(`Restored the build of the package ${name}`);
     }
   }
 }
 
 // src/save.ts
-var fs12 = __toESM(require("node:fs"));
-var path17 = __toESM(require("node:path"));
+var fs13 = __toESM(require("node:fs"));
+var path18 = __toESM(require("node:path"));
 async function save() {
   const project = getState("project");
   const stage = getState("stage");
@@ -70435,25 +70510,25 @@ async function save() {
   }
   const skip = getState("mathlib") === "true" ? mathlibPackages(project) : /* @__PURE__ */ new Set();
   const moves = [];
-  const build = path17.join(project, ".lake", "build");
-  if (fs12.existsSync(build)) {
-    moves.push([build, path17.join(stage, "build")]);
+  const build = path18.join(project, ".lake", "build");
+  if (fs13.existsSync(build)) {
+    moves.push([build, path18.join(stage, "build")]);
   }
   for (const [name, root] of packageDirs(project)) {
-    const dir = path17.join(root, ".lake", "build");
-    if (!skip.has(name) && fs12.existsSync(dir)) {
-      moves.push([dir, path17.join(stage, "packages", name)]);
+    const dir = path18.join(root, ".lake", "build");
+    if (!skip.has(name) && fs13.existsSync(dir)) {
+      moves.push([dir, path18.join(stage, "packages", name)]);
     }
   }
   if (moves.length === 0) {
     info("There is no build to save");
     return;
   }
-  fs12.rmSync(stage, { recursive: true, force: true });
+  fs13.rmSync(stage, { recursive: true, force: true });
   const done = [];
   try {
     for (const [from, to] of moves) {
-      info(`Save ${path17.relative(project, from)}`);
+      info(`Save ${path18.relative(project, from)}`);
       move(from, to);
       done.push([from, to]);
     }

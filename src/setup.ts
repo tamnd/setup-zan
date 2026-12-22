@@ -7,7 +7,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import * as cache from "@actions/cache";
 import * as core from "@actions/core";
-import { cacheKeys, mib, move, packageDirs, readToolchain, size, usesMathlib } from "./project";
+import { gitPackages, isPackageName, packageDirs, readManifest } from "./manifest";
+import { cacheKeys, mib, move, readToolchain, size, usesMathlib } from "./project";
 import { run } from "./run";
 import { EXE, installZan, resolveVersion } from "./zan";
 
@@ -53,9 +54,18 @@ export async function setup(): Promise<void> {
 
   // The toolchain and the packages do not depend on each other, so the
   // action gets them at the same time.
-  await core.group(`Install ${toolchain} and get the packages`, () =>
-    Promise.all([run(zan, ["toolchain", "install", toolchain], project), fetchPackages(project)]),
-  );
+  // The action waits for both, so no fetch goes on after a failure.
+  await core.group(`Install ${toolchain} and get the packages`, async () => {
+    const [install, fetch] = await Promise.allSettled([
+      run(zan, ["toolchain", "install", toolchain], project),
+      fetchPackages(project),
+    ]);
+    for (const result of [install, fetch]) {
+      if (result.status === "rejected") {
+        throw result.reason;
+      }
+    }
+  });
 
   const mathlib = wantMathlib(core.getInput("mathlib-cache"), project);
   core.setOutput("mathlib", String(mathlib));
@@ -112,49 +122,34 @@ function wantMathlib(input: string, project: string): boolean {
   return value === "true";
 }
 
-/** A package in the Lake manifest. */
-interface Package {
-  name?: string;
-  type?: string;
-  url?: string;
-  rev?: string;
-}
-
 /**
  * Get each Git package of the manifest at its commit, with no history. Lake
  * then finds the packages in place and does not clone them. A full clone
- * of Mathlib takes about a minute on a GitHub runner. If a fetch fails, the
- * action leaves the package to Lake.
+ * of Mathlib takes about a minute on a GitHub runner. If a package fails a
+ * check of the manifest or a fetch fails, the action leaves it to Lake.
  */
 async function fetchPackages(project: string): Promise<void> {
-  const file = path.join(project, "lake-manifest.json");
-  if (!fs.existsSync(file)) {
-    core.info("The project has no lake-manifest.json");
+  const manifest = readManifest(project);
+  if (!manifest) {
+    core.info("The project has no lake-manifest.json that the action can read, so Lake gets the packages");
     return;
   }
-  let manifest: { packagesDir?: string; packages?: Package[] };
-  try {
-    manifest = JSON.parse(fs.readFileSync(file, "utf8"));
-  } catch {
-    core.info("lake-manifest.json is not valid JSON, so Lake gets the packages");
-    return;
+  const { ok, rejected } = gitPackages(project, manifest);
+  for (const name of rejected) {
+    core.info(`${name}: the manifest entry is not one that the action fetches. Lake gets this package`);
   }
-  const dir = path.resolve(project, manifest.packagesDir ?? path.join(".lake", "packages"));
-  const work = (manifest.packages ?? []).filter(
-    (p) => p.type === "git" && p.name && p.url && p.rev && !fs.existsSync(path.join(dir, p.name)),
-  );
+  const work = ok.filter((p) => !fs.existsSync(p.target));
   await Promise.all(
     work.map(async (p) => {
-      const target = path.join(dir, p.name as string);
       try {
-        fs.mkdirSync(target, { recursive: true });
-        await run("git", ["-c", "init.defaultBranch=main", "init", "--quiet"], target);
-        await run("git", ["remote", "add", "origin", p.url as string], target);
-        await run("git", ["fetch", "--quiet", "--depth", "1", "origin", p.rev as string], target);
-        await run("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", "FETCH_HEAD"], target);
+        fs.mkdirSync(p.target, { recursive: true });
+        await run("git", ["-c", "init.defaultBranch=main", "init", "--quiet"], p.target);
+        await run("git", ["remote", "add", "--", "origin", p.url], p.target);
+        await run("git", ["fetch", "--quiet", "--depth", "1", "--", "origin", p.rev], p.target);
+        await run("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", p.rev, "--"], p.target);
         core.info(`${p.name}: ${p.url} at ${p.rev}`);
       } catch (err) {
-        fs.rmSync(target, { recursive: true, force: true });
+        fs.rmSync(p.target, { recursive: true, force: true });
         core.info(`${p.name}: ${err instanceof Error ? err.message : String(err)}. Lake gets this package`);
       }
     }),
@@ -196,7 +191,7 @@ async function placePackages(stage: string, project: string, lake: string): Prom
   if (!fs.existsSync(restored)) {
     return;
   }
-  const names = fs.readdirSync(restored);
+  const names = fs.readdirSync(restored).filter((name) => isPackageName(name));
   const missing = (dirs: Map<string, string>) =>
     names.some((name) => !dirs.has(name) || !fs.existsSync(dirs.get(name) as string));
   let dirs = packageDirs(project);

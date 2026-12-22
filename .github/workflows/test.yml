@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   dist:
-    name: dist is current
+    name: Unit tests and dist
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -26,6 +26,7 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm run check
+      - run: npm test
       - run: npm run build
       - name: dist/index.js must be the build of src
         run: git diff --exit-code dist

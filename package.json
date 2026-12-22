@@ -6,7 +6,8 @@
   "license": "Apache-2.0",
   "scripts": {
     "check": "tsc --noEmit",
-    "build": "esbuild src/index.ts --bundle --platform=node --target=node24 --format=cjs --legal-comments=eof --outfile=dist/index.js"
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node24 --format=cjs --legal-comments=eof --outfile=dist/index.js",
+    "test": "esbuild test/unit/*.test.ts --bundle --platform=node --target=node24 --format=cjs --outdir=.test --log-level=warning && node --test .test/*.test.js"
   },
   "dependencies": {
     "@actions/cache": "6.3.0",

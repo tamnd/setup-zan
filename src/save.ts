@@ -5,7 +5,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as cache from "@actions/cache";
 import * as core from "@actions/core";
-import { mathlibPackages, mib, move, packageDirs, size } from "./project";
+import { packageDirs } from "./manifest";
+import { mathlibPackages, mib, move, size } from "./project";
 
 export async function save(): Promise<void> {
   const project = core.getState("project");

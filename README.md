@@ -34,7 +34,7 @@ The cache holds only what you cannot download again: the build of your project a
 
 | Input | Default | What it does |
 |---|---|---|
-| `version` | the zan release of this version of the action | The zan version, for example `0.0.7`, or `latest`. |
+| `version` | the zan release of this version of the action | The zan version, for example `0.0.8`, or `latest`. |
 | `working-directory` | `.` | The directory of your Lean project. |
 | `toolchain` | from `lean-toolchain` | A toolchain for this job, for example `leanprover/lean4:v4.37.1`. |
 | `mathlib-cache` | `auto` | Get the Mathlib cache. `auto` gets it when the project depends on Mathlib. |

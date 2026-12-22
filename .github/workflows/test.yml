@@ -94,11 +94,6 @@ jobs:
         env:
           HIT: ${{ steps.zan.outputs.cache-hit }}
         run: test "$HIT" = exact
-      - name: Show the restored files
-        working-directory: test/basic
-        run: |
-          find "$RUNNER_TEMP/setup-zan" -maxdepth 4 | head -40
-          find .lake -maxdepth 6 -name build
       - name: lake build has nothing to build
         working-directory: test/basic
         run: |

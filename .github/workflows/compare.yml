@@ -1,0 +1,39 @@
+name: Compare
+
+# Build the Mathlib sample with setup-zan or with lean-action, on the same
+# runner type, to compare the time of the job and the size of the cache.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tool:
+        description: The action to use
+        type: choice
+        options: [setup-zan, lean-action]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ inputs.tool }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: inputs.tool == 'setup-zan'
+        uses: ./
+        with:
+          working-directory: test/mathlib
+      - if: inputs.tool == 'setup-zan'
+        name: lake build
+        working-directory: test/mathlib
+        run: lake build
+      - if: inputs.tool == 'lean-action'
+        uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1.8.0
+        with:
+          lake-package-directory: test/mathlib
+          build: "true"
+          test: "false"
+          lint: "false"

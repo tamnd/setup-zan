@@ -38,8 +38,6 @@ export async function setup(): Promise<void> {
     core.setOutput("cache-hit", "none");
     return;
   }
-  await core.group(`Install ${toolchain}`, () => run(zan, ["toolchain", "install", toolchain], project));
-
   const mode = cacheMode(core.getInput("cache"));
   const stage = path.join(
     process.env.RUNNER_TEMP ?? os.tmpdir(),
@@ -53,7 +51,11 @@ export async function setup(): Promise<void> {
   }
   core.setOutput("cache-hit", hit);
 
-  await core.group("Get the packages", () => fetchPackages(project));
+  // The toolchain and the packages do not depend on each other, so the
+  // action gets them at the same time.
+  await core.group(`Install ${toolchain} and get the packages`, () =>
+    Promise.all([run(zan, ["toolchain", "install", toolchain], project), fetchPackages(project)]),
+  );
 
   const mathlib = wantMathlib(core.getInput("mathlib-cache"), project);
   core.setOutput("mathlib", String(mathlib));

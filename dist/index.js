@@ -70263,7 +70263,6 @@ async function setup() {
     setOutput("cache-hit", "none");
     return;
   }
-  await group(`Install ${toolchain}`, () => run(zan, ["toolchain", "install", toolchain], project));
   const mode = cacheMode(getInput("cache"));
   const stage = path16.join(
     process.env.RUNNER_TEMP ?? os9.tmpdir(),
@@ -70276,7 +70275,10 @@ async function setup() {
     hit = await group("Restore the build", () => restore(stage, key, restoreKeys, project));
   }
   setOutput("cache-hit", hit);
-  await group("Get the packages", () => fetchPackages(project));
+  await group(
+    `Install ${toolchain} and get the packages`,
+    () => Promise.all([run(zan, ["toolchain", "install", toolchain], project), fetchPackages(project)])
+  );
   const mathlib = wantMathlib(getInput("mathlib-cache"), project);
   setOutput("mathlib", String(mathlib));
   if (mathlib) {

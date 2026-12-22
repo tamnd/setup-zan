@@ -1,0 +1,3 @@
+node_modules/
+.lake/
+/test/basic/lake-manifest.json

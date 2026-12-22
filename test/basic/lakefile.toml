@@ -1,0 +1,11 @@
+name = "basic"
+defaultTargets = ["Basic"]
+
+[[require]]
+name = "dep"
+git = "https://github.com/tamnd/setup-zan"
+rev = "main"
+subDir = "test/dep"
+
+[[lean_lib]]
+name = "Basic"

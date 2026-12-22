@@ -1,0 +1,58 @@
+# setup-zan
+
+Use [zan](https://github.com/tamnd/zan) in GitHub Actions. The action:
+
+- installs zan and puts `zan`, `lean` and `lake` on `PATH`,
+- installs the Lean toolchain of your project,
+- gets the Mathlib cache when your project depends on Mathlib,
+- keeps the build of your project in the GitHub Actions cache, so the next run builds only what changed.
+
+It works on Linux, macOS and Windows runners.
+
+## Use
+
+```yaml
+name: CI
+on: [push, pull_request]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: tamnd/setup-zan@v1
+      - run: lake build
+```
+
+After the action, run your usual commands: `lake build`, `lake test`, `lake exe ...`.
+
+The cache holds only what you cannot download again: the build of your project and of the packages that have no remote cache. Mathlib comes from the Mathlib cache, and the toolchain from its release, so the cache stays small. The action saves the cache at the end of a job that passed, and only when the cache of this commit was not there yet.
+
+## Inputs
+
+| Input | Default | What it does |
+|---|---|---|
+| `version` | the zan release of this version of the action | The zan version, for example `0.0.5`, or `latest`. |
+| `working-directory` | `.` | The directory of your Lean project. |
+| `toolchain` | from `lean-toolchain` | A toolchain for this job, for example `leanprover/lean4:v4.37.1`. |
+| `mathlib-cache` | `auto` | Get the Mathlib cache. `auto` gets it when the project depends on Mathlib. |
+| `cache` | `true` | `false` turns the cache off. `read-only` restores it and does not save it. Pull requests from forks always use `read-only`. |
+| `cache-key-suffix` | empty | Text to add to the cache key, for example to keep the caches of matrix jobs apart. |
+| `github-token` | the token of the job | Used only to find the latest zan release. |
+
+## Outputs
+
+| Output | Value |
+|---|---|
+| `zan-version` | The zan version that the action installed. |
+| `toolchain` | The toolchain of the project. |
+| `mathlib` | `true` if the action got the Mathlib cache. |
+| `cache-hit` | `exact` for the cache of this commit, `partial` for the cache of an earlier commit, `none` for no cache. |
+
+## Security
+
+The action downloads zan from its GitHub release and checks the SHA-256 of the archive against the checksum file of the release.
+
+## License
+
+Apache-2.0

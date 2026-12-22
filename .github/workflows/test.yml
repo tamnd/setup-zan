@@ -1,0 +1,102 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  dist:
+    name: dist is current
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - name: dist/index.js must be the build of src
+        run: git diff --exit-code dist
+
+  basic:
+    name: First run (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/basic
+          cache-key-suffix: ${{ github.run_id }}-${{ github.run_attempt }}
+      - name: The outputs and the programs
+        env:
+          VERSION: ${{ steps.zan.outputs.zan-version }}
+          TOOLCHAIN: ${{ steps.zan.outputs.toolchain }}
+          HIT: ${{ steps.zan.outputs.cache-hit }}
+          MATHLIB: ${{ steps.zan.outputs.mathlib }}
+        run: |
+          echo "zan $VERSION, $TOOLCHAIN, cache $HIT, mathlib $MATHLIB"
+          test "$VERSION" = 0.0.5
+          test "$TOOLCHAIN" = leanprover/lean4:v4.37.1
+          test "$HIT" = none
+          test "$MATHLIB" = false
+          zan --version
+          cd test/basic
+          lean --version
+          lake --version
+      - name: lake build
+        working-directory: test/basic
+        run: lake build
+
+  again:
+    name: Second run (${{ matrix.os }})
+    needs: basic
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: zan
+        with:
+          version: latest
+          working-directory: test/basic
+          cache-key-suffix: ${{ github.run_id }}-${{ github.run_attempt }}
+      - name: The cache of the first run is restored
+        env:
+          HIT: ${{ steps.zan.outputs.cache-hit }}
+        run: test "$HIT" = exact
+      - name: lake build has nothing to build
+        working-directory: test/basic
+        run: |
+          test -d .lake/build
+          test -d .lake/packages/dep/.lake/build
+          lake build --no-build

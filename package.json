@@ -1,0 +1,21 @@
+{
+  "name": "setup-zan",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Set up zan, the Lean toolchain and package manager, in GitHub Actions",
+  "license": "Apache-2.0",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node24 --format=cjs --legal-comments=eof --outfile=dist/index.js"
+  },
+  "dependencies": {
+    "@actions/cache": "6.3.0",
+    "@actions/core": "3.0.1",
+    "@actions/tool-cache": "4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2"
+  }
+}

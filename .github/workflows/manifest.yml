@@ -1,0 +1,22 @@
+name: Manifest
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        with:
+          working-directory: test/mathlib
+          mathlib-cache: "false"
+          cache: "false"
+      - name: Resolve the packages
+        working-directory: test/mathlib
+        run: |
+          lake env > /dev/null
+          cat lake-manifest.json

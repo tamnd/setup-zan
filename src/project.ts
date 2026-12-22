@@ -42,6 +42,35 @@ export function mathlibPackages(project: string): Set<string> {
   return new Set(["mathlib", ...manifestPackages(path.join(mathlib, "lake-manifest.json"))]);
 }
 
+/**
+ * The root directory of each package of the project, from the Lake manifest.
+ * A package with a `subDir` has its root under the clone. Without a
+ * manifest, each directory in `.lake/packages` is a package.
+ */
+export function packageDirs(project: string): Map<string, string> {
+  const dirs = new Map<string, string>();
+  const file = path.join(project, "lake-manifest.json");
+  let manifest: { packagesDir?: string; packages?: { name?: string; subDir?: string | null }[] } | undefined;
+  try {
+    manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    manifest = undefined;
+  }
+  const packages = path.resolve(project, manifest?.packagesDir ?? path.join(".lake", "packages"));
+  if (manifest?.packages) {
+    for (const p of manifest.packages) {
+      if (p.name) {
+        dirs.set(p.name, path.join(packages, p.name, p.subDir ?? ""));
+      }
+    }
+  } else if (fs.existsSync(packages)) {
+    for (const name of fs.readdirSync(packages)) {
+      dirs.set(name, path.join(packages, name));
+    }
+  }
+  return dirs;
+}
+
 /** The cache key and the keys to try when it is missing. */
 export function cacheKeys(project: string, toolchain: string, suffix: string): { key: string; restoreKeys: string[] } {
   const short = (text: string) => crypto.createHash("sha256").update(text).digest("hex").slice(0, 16);

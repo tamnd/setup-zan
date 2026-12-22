@@ -7,7 +7,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import * as cache from "@actions/cache";
 import * as core from "@actions/core";
-import { cacheKeys, mib, move, readToolchain, size, usesMathlib } from "./project";
+import { cacheKeys, mib, move, packageDirs, readToolchain, size, usesMathlib } from "./project";
 import { run } from "./run";
 import { EXE, installZan, resolveVersion } from "./zan";
 
@@ -52,6 +52,8 @@ export async function setup(): Promise<void> {
     hit = await core.group("Restore the build", () => restore(stage, key, restoreKeys, project));
   }
   core.setOutput("cache-hit", hit);
+
+  await core.group("Get the packages", () => fetchPackages(project));
 
   const mathlib = wantMathlib(core.getInput("mathlib-cache"), project);
   core.setOutput("mathlib", String(mathlib));
@@ -108,6 +110,55 @@ function wantMathlib(input: string, project: string): boolean {
   return value === "true";
 }
 
+/** A package in the Lake manifest. */
+interface Package {
+  name?: string;
+  type?: string;
+  url?: string;
+  rev?: string;
+}
+
+/**
+ * Get each Git package of the manifest at its commit, with no history. Lake
+ * then finds the packages in place and does not clone them. A full clone
+ * of Mathlib takes about a minute on a GitHub runner. If a fetch fails, the
+ * action leaves the package to Lake.
+ */
+async function fetchPackages(project: string): Promise<void> {
+  const file = path.join(project, "lake-manifest.json");
+  if (!fs.existsSync(file)) {
+    core.info("The project has no lake-manifest.json");
+    return;
+  }
+  let manifest: { packagesDir?: string; packages?: Package[] };
+  try {
+    manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    core.info("lake-manifest.json is not valid JSON, so Lake gets the packages");
+    return;
+  }
+  const dir = path.resolve(project, manifest.packagesDir ?? path.join(".lake", "packages"));
+  const work = (manifest.packages ?? []).filter(
+    (p) => p.type === "git" && p.name && p.url && p.rev && !fs.existsSync(path.join(dir, p.name)),
+  );
+  await Promise.all(
+    work.map(async (p) => {
+      const target = path.join(dir, p.name as string);
+      try {
+        fs.mkdirSync(target, { recursive: true });
+        await run("git", ["-c", "init.defaultBranch=main", "init", "--quiet"], target);
+        await run("git", ["remote", "add", "origin", p.url as string], target);
+        await run("git", ["fetch", "--quiet", "--depth", "1", "origin", p.rev as string], target);
+        await run("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", "FETCH_HEAD"], target);
+        core.info(`${p.name}: ${p.url} at ${p.rev}`);
+      } catch (err) {
+        fs.rmSync(target, { recursive: true, force: true });
+        core.info(`${p.name}: ${err instanceof Error ? err.message : String(err)}. Lake gets this package`);
+      }
+    }),
+  );
+}
+
 /** Restore the cache into `stage`, and put the build of the project in place. */
 async function restore(stage: string, key: string, restoreKeys: string[], project: string): Promise<string> {
   fs.rmSync(stage, { recursive: true, force: true });
@@ -126,6 +177,9 @@ async function restore(stage: string, key: string, restoreKeys: string[], projec
   const target = path.join(project, ".lake", "build");
   if (fs.existsSync(build) && !fs.existsSync(target)) {
     move(build, target);
+    core.info("Restored the build of the project");
+  } else if (!fs.existsSync(build)) {
+    core.info(`The cache has no build of the project, only: ${fs.readdirSync(stage).join(", ")}`);
   }
   return found === key ? "exact" : "partial";
 }
@@ -141,18 +195,26 @@ async function placePackages(stage: string, project: string, lake: string): Prom
     return;
   }
   const names = fs.readdirSync(restored);
-  const packages = path.join(project, ".lake", "packages");
-  if (names.some((name) => !fs.existsSync(path.join(packages, name)))) {
+  const missing = (dirs: Map<string, string>) =>
+    names.some((name) => !dirs.has(name) || !fs.existsSync(dirs.get(name) as string));
+  let dirs = packageDirs(project);
+  if (missing(dirs)) {
     try {
-      await core.group("Get the packages", () => run(lake, ["env"], project, true));
+      await core.group("Resolve the packages with Lake", () => run(lake, ["env"], project, true));
     } catch (err) {
       core.warning(`setup-zan could not get the packages: ${err instanceof Error ? err.message : String(err)}`);
       return;
     }
+    dirs = packageDirs(project);
   }
   for (const name of names) {
-    const target = path.join(packages, name, ".lake", "build");
-    if (fs.existsSync(path.join(packages, name)) && !fs.existsSync(target)) {
+    const root = dirs.get(name);
+    if (!root || !fs.existsSync(root)) {
+      core.info(`The project has no package ${name} now, so its build is not used`);
+      continue;
+    }
+    const target = path.join(root, ".lake", "build");
+    if (!fs.existsSync(target)) {
       move(path.join(restored, name), target);
       core.info(`Restored the build of the package ${name}`);
     }

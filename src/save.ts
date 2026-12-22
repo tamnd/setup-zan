@@ -5,7 +5,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as cache from "@actions/cache";
 import * as core from "@actions/core";
-import { mathlibPackages, mib, move, size } from "./project";
+import { mathlibPackages, mib, move, packageDirs, size } from "./project";
 
 export async function save(): Promise<void> {
   const project = core.getState("project");
@@ -31,13 +31,10 @@ export async function save(): Promise<void> {
   if (fs.existsSync(build)) {
     moves.push([build, path.join(stage, "build")]);
   }
-  const packages = path.join(project, ".lake", "packages");
-  if (fs.existsSync(packages)) {
-    for (const name of fs.readdirSync(packages)) {
-      const dir = path.join(packages, name, ".lake", "build");
-      if (!skip.has(name) && fs.existsSync(dir)) {
-        moves.push([dir, path.join(stage, "packages", name)]);
-      }
+  for (const [name, root] of packageDirs(project)) {
+    const dir = path.join(root, ".lake", "build");
+    if (!skip.has(name) && fs.existsSync(dir)) {
+      moves.push([dir, path.join(stage, "packages", name)]);
     }
   }
   if (moves.length === 0) {
@@ -49,6 +46,7 @@ export async function save(): Promise<void> {
   const done: [string, string][] = [];
   try {
     for (const [from, to] of moves) {
+      core.info(`Save ${path.relative(project, from)}`);
       move(from, to);
       done.push([from, to]);
     }

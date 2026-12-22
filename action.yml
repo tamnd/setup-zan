@@ -7,7 +7,7 @@ branding:
 
 inputs:
   version:
-    description: The zan version, for example `0.0.6`, or `latest`. The default is the version that this release of the action names.
+    description: The zan version, for example `0.0.7`, or `latest`. The default is the version that this release of the action names.
     required: false
     default: ""
   working-directory:

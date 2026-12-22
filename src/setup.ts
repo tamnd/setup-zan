@@ -92,7 +92,8 @@ export async function setup(): Promise<void> {
  * toolchain install does not wait until its data is on the disk. After a
  * power loss the store could have damaged files, but nobody uses the store of
  * that machine again. A self-hosted runner can keep its store, so it keeps
- * the syncs. A value that the user set, also an empty one, stays.
+ * the syncs. A value that the user set stays: zan reads an empty value, `0`
+ * and `false` as "sync".
  */
 export function noSync(env: NodeJS.ProcessEnv): boolean {
   return env.RUNNER_ENVIRONMENT === "github-hosted" && env.ZAN_NO_SYNC === undefined;

@@ -69658,8 +69658,9 @@ function cacheKeys(project, toolchain, suffix) {
   const workspace = process.env.GITHUB_WORKSPACE ?? process.cwd();
   const where2 = short(path13.relative(workspace, project).split(path13.sep).join("/"));
   const name = toolchain.replace(/[^A-Za-z0-9._-]+/g, "-");
-  const base = `setup-zan-v1-${process.platform}-${process.arch}-${where2}-${name}-`;
-  const withManifest = `${base}${lock}-${suffix}-`;
+  const extra = suffix.trim() === "" ? "" : `${suffix.trim()}-`;
+  const base = `setup-zan-v1-${process.platform}-${process.arch}-${where2}-${name}-${extra}`;
+  const withManifest = `${base}${lock}-`;
   return {
     key: `${withManifest}${process.env.GITHUB_SHA ?? "local"}`,
     restoreKeys: [withManifest, base]

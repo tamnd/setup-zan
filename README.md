@@ -52,6 +52,8 @@ If a step ran out of time (`timeout-minutes` of a step), the action saves the bu
 
 **The keys.** The key has the runner system, the project directory, the mode (`all` or `needed`), the `cache-key-suffix`, the toolchain, the manifest, the commit and the job name. So a job never restores the cache of another toolchain, mode or suffix. Two jobs of one commit both save. A job first tries the caches of its commit, from any job, and then the newest one. The jobs of a matrix all have the same job name. If they build different things, give each one a `cache-key-suffix`.
 
+**Always run your build.** `cache-hit: exact` means that a job of this commit saved a cache. It does not mean that the build passed, because the action also saves after a failed step. So do not use it to skip `lake build`. If nothing changed, the build takes only a moment.
+
 The keys start with `setup-zan-v3`. Versions up to v1.2.0 used other keys, so the first run after an update from them has no cache.
 
 ## Inputs

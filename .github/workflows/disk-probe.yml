@@ -1,0 +1,107 @@
+name: Disk probe
+
+# Unpack all of the Mathlib cache again and again on one runner, to see if
+# the disk is the limit. Each round unpacks with the normal settings, with
+# higher vm.dirty limits, and on /mnt if the runner has it. The download is
+# done once before the rounds, so a round is only the unpack.
+
+on:
+  push:
+    branches: [disk-probe]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Unpack rounds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        with:
+          working-directory: test/mathlib
+          mathlib-cache: "true"
+          cache: "false"
+      - name: The runner
+        run: |
+          nproc
+          free -m
+          lsblk -o NAME,SIZE,TYPE,ROTA,MOUNTPOINTS
+          findmnt -no SOURCE,TARGET,FSTYPE,OPTIONS / /mnt || true
+          df -h / /mnt || true
+          grep . /proc/sys/vm/dirty_* || true
+          du -sh test/mathlib/.lake/packages/*/.lake/build
+      - name: Write speed of each disk with dd
+        run: |
+          for dir in "$RUNNER_TEMP" /mnt; do
+            if sudo test -d "$dir"; then
+              sudo dd if=/dev/zero of="$dir/dd.probe" bs=1M count=2048 oflag=direct status=none conv=fsync
+              start=$(date +%s.%N)
+              sudo dd if=/dev/zero of="$dir/dd.probe" bs=1M count=2048 oflag=direct status=none conv=fsync
+              end=$(date +%s.%N)
+              echo "$dir: 2048 MiB with O_DIRECT in $(awk "BEGIN {print $end - $start}") s"
+              sudo rm -f "$dir/dd.probe"
+            fi
+          done
+      - name: Unpack rounds
+        run: |
+          set -euo pipefail
+          src="$GITHUB_WORKSPACE/test/mathlib"
+          mnt=""
+          if [ -d /mnt ] && sudo mkdir -p /mnt/probe && sudo chown "$(id -u):$(id -g)" /mnt/probe; then
+            # A copy of the project with the package sources and no builds.
+            rsync -a --exclude '/.lake/packages/*/.lake/build' "$src/" /mnt/probe/mathlib/
+            mnt=/mnt/probe/mathlib
+          fi
+          names="dirty_ratio dirty_background_ratio dirty_bytes dirty_background_bytes dirty_expire_centisecs dirty_writeback_centisecs"
+          declare -A old
+          for n in $names; do old[$n]=$(cat /proc/sys/vm/$n); done
+          restore() {
+            # A ratio and its bytes value turn each other off, so set the one that was in use.
+            for n in dirty_expire_centisecs dirty_writeback_centisecs; do sudo sysctl -qw vm.$n=${old[$n]}; done
+            if [ "${old[dirty_bytes]}" != 0 ]; then sudo sysctl -qw vm.dirty_bytes=${old[dirty_bytes]}; else sudo sysctl -qw vm.dirty_ratio=${old[dirty_ratio]}; fi
+            if [ "${old[dirty_background_bytes]}" != 0 ]; then sudo sysctl -qw vm.dirty_background_bytes=${old[dirty_background_bytes]}; else sudo sysctl -qw vm.dirty_background_ratio=${old[dirty_background_ratio]}; fi
+          }
+          one() {
+            local kind=$1 round=$2 dir=$src
+            [ "$kind" = mnt ] && dir=$mnt
+            rm -rf "$dir"/.lake/packages/*/.lake/build
+            sync
+            sleep 5
+            if [ "$kind" = dirty ]; then
+              sudo sysctl -qw vm.dirty_ratio=80 vm.dirty_background_ratio=60 vm.dirty_expire_centisecs=360000 vm.dirty_writeback_centisecs=6000
+            fi
+            local start mid end
+            start=$(date +%s.%N)
+            (cd "$dir" && zan cache get) > "$RUNNER_TEMP/get.log" 2>&1
+            mid=$(date +%s.%N)
+            sync
+            end=$(date +%s.%N)
+            [ "$kind" = dirty ] && restore
+            local got
+            got=$(grep -m1 '^Got' "$RUNNER_TEMP/get.log" || tail -1 "$RUNNER_TEMP/get.log")
+            local size
+            size=$(du -sm "$dir"/.lake/packages/*/.lake/build | awk '{s+=$1} END {print s}')
+            printf '| %s | %s | %.1f | %.1f | %s | %s |\n' "$round" "$kind" \
+              "$(awk "BEGIN {print $mid - $start}")" "$(awk "BEGIN {print $end - $mid}")" "$size" "$got" | tee -a "$RUNNER_TEMP/rows.md"
+          }
+          kinds=(normal dirty)
+          [ -n "$mnt" ] && kinds+=(mnt)
+          # The first unpack on /mnt is not timed: it fills the page cache with the same files as on /.
+          [ -n "$mnt" ] && (cd "$mnt" && zan cache get > /dev/null 2>&1)
+          for round in 1 2 3 4; do
+            # Turn the order around each round, so no kind always goes first.
+            n=${#kinds[@]}
+            for i in $(seq 0 $((n - 1))); do
+              one "${kinds[$(( (i + round - 1) % n ))]}" "$round"
+            done
+          done
+          {
+            echo '| Round | Kind | Unpack s | sync after s | MiB written | zan |'
+            echo '|---|---|---|---|---|---|'
+            cat "$RUNNER_TEMP/rows.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep . /proc/sys/vm/dirty_*

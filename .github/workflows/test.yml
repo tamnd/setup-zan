@@ -58,7 +58,7 @@ jobs:
           MATHLIB: ${{ steps.zan.outputs.mathlib }}
         run: |
           echo "zan $VERSION, $TOOLCHAIN, cache $HIT, mathlib $MATHLIB"
-          test "$VERSION" = 0.0.9
+          test "$VERSION" = 0.0.10
           test "$TOOLCHAIN" = leanprover/lean4:v4.37.1
           test "$HIT" = none
           test "$MATHLIB" = false

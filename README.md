@@ -72,15 +72,15 @@ If a later step imports a Mathlib module that no file of the project imports, La
 
 ## Speed
 
-On 2026-12-23 we built a small Mathlib project 5 times for each kind of run on `ubuntu-latest`, with setup-zan and with lean-action v1.8.0. The table gives the median job time in seconds, with the range. The default of setup-zan gets only the modules that the project imports: 2,131 of 9,211 Mathlib modules for this project. With `mathlib-cache: all`, setup-zan gets all of them, the same as lean-action. lean-action had its default settings.
+On 2026-12-23 we built a small Mathlib project 5 times for each kind of run on `ubuntu-latest`, with setup-zan v1.2.0 and with lean-action v1.8.0. The table gives the median job time in seconds, with the range. The default of setup-zan gets only the modules that the project imports: 2,131 of 9,211 Mathlib modules for this project. With `mathlib-cache: all`, setup-zan gets all of them, the same as lean-action. lean-action had its default settings.
 
 | Run | setup-zan, default | setup-zan, `all` | lean-action v1.8.0 |
 |---|---|---|---|
-| Cold: no cache | 37 (33-39) | 70 (52-74) | 131 (112-138) |
-| Warm: the same commit again | 31 (28-36) | 67 (56-85) | 67 (55-98) |
-| New commit: the cache of the commit before | 32 (29-35) | 71 (51-79) | 110 (92-124) |
+| Cold: no cache | 36 (32-39) | 76 (56-85) | 136 (114-145) |
+| Warm: the same commit again | 31 (28-37) | 52 (51-59) | 72 (57-92) |
+| New commit: the cache of the commit before | 34 (30-35) | 59 (52-73) | 93 (83-123) |
 
-The runs used setup-zan v1.1.0, so the default runs had `mathlib-cache: needed` and the `all` runs had the old default. With `all`, the warm runs are a tie with lean-action. The setup-zan cache holds 7.4 MiB. The lean-action cache holds about 2.1 GiB, because it holds all of `.lake`. Times on hosted runners change from run to run.
+The setup-zan cache holds about 0.2 MiB. The lean-action cache holds about 2.1 GiB, because it holds all of `.lake`. Times on hosted runners change from run to run. Some runners have a slower disk, and then the get of all of the Mathlib cache takes up to 30 s more. Three of the cold runs with `all` had such a runner ([why](docs/speed.md#why-some-runs-with-all-were-slower)).
 
 [All runs and the method](docs/speed.md)
 

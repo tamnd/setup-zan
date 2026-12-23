@@ -59,6 +59,20 @@ If a file imports a Mathlib module in a way that zan cannot see, `lake build` bu
 | `mathlib` | `true` if the action got the Mathlib cache. |
 | `cache-hit` | `exact` for the cache of this commit, `partial` for the cache of an earlier commit, `none` for no cache. |
 
+## Speed
+
+On 2026-12-23 we built a small Mathlib project 5 times for each kind of run on `ubuntu-latest`, with setup-zan and with lean-action v1.8.0, both with their default settings. The table gives the median job time in seconds, with the range.
+
+| Run | setup-zan | lean-action v1.8.0 |
+|---|---|---|
+| Cold: no cache | 70 (52-74) | 131 (112-138) |
+| Warm: the same commit again | 67 (56-85) | 67 (55-98) |
+| New commit: the cache of the commit before | 71 (51-79) | 110 (92-124) |
+
+The warm runs are a tie. The setup-zan cache holds 7.4 MiB. The lean-action cache holds about 2.1 GiB, because it holds all of `.lake`. With `mathlib-cache: needed`, setup-zan got 2,131 of 9,211 Mathlib modules for this project, and the median jobs took 37 s cold, 31 s warm and 32 s on a new commit. Times on hosted runners change from run to run.
+
+[All runs and the method](docs/speed.md)
+
 ## Security
 
 The action downloads zan from its GitHub release and checks the SHA-256 of the archive against the checksum file of the release.

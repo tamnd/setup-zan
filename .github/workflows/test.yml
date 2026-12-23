@@ -31,6 +31,23 @@ jobs:
       - name: dist/index.js must be the build of src
         run: git diff --exit-code dist
 
+  unit:
+    name: Unit tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+
   basic:
     name: First run (${{ matrix.os }})
     strategy:
@@ -250,3 +267,455 @@ jobs:
             exit 1
           fi
           git diff --exit-code lake-manifest.json
+
+  # The project `parts` has two libraries, a program, a path package in the
+  # project and one outside of it.
+  parts:
+    name: Parts, first run (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/parts
+          cache-key-suffix: parts-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: The cache hit is none
+        env:
+          HIT: ${{ steps.zan.outputs.cache-hit }}
+        run: test "$HIT" = none
+      - name: lake build
+        working-directory: test/parts
+        run: |
+          lake build
+          test "$(lake exe app)" = "zan near 2"
+          git diff --exit-code lake-manifest.json
+
+  parts-again:
+    name: Parts, second run (${{ matrix.os }})
+    needs: parts
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/parts
+          cache-key-suffix: parts-${{ github.run_id }}-${{ github.run_attempt }}
+          cache: read-only
+      - name: The cache hit is exact
+        env:
+          HIT: ${{ steps.zan.outputs.cache-hit }}
+        run: test "$HIT" = exact
+      - name: lake build has nothing to build, also in the path packages
+        working-directory: test/parts
+        run: |
+          test -d near/.lake/build
+          test -d ../dep/.lake/build
+          lake build --no-build
+          test "$(lake exe app)" = "zan near 2"
+      - name: lake build builds a file that changed
+        working-directory: test/parts
+        run: |
+          sed -i.bak 's/{Near.name}/{Near.name}!/' One.lean
+          if lake build --no-build; then
+            echo "Lake used the old build of One.lean"
+            exit 1
+          fi
+          lake build
+          test "$(lake exe app)" = "zan near! 2"
+      - uses: ./
+        id: other
+        if: runner.os == 'Linux'
+        with:
+          working-directory: test/parts
+          cache-key-suffix: parts-${{ github.run_id }}-${{ github.run_attempt }}
+          cache: read-only
+          toolchain: leanprover/lean4:v4.36.0
+      - name: Another toolchain gets no cache
+        if: runner.os == 'Linux'
+        env:
+          HIT: ${{ steps.other.outputs.cache-hit }}
+        run: test "$HIT" = none
+
+  # Three changed copies of the cache of `parts`:
+  # - older: the good cache, with the key of another commit
+  # - nolist: without the list of its files
+  # - damaged: one byte of one file differs
+  spoil:
+    name: Change a cache (${{ matrix.os }})
+    needs: parts
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The keys
+        id: key
+        run: |
+          key() { node test/key.ts test/parts "$1-${{ github.run_id }}-${{ github.run_attempt }}" parts | sed -n "s/^key=/$1=/p"; }
+          {
+            node test/key.ts test/parts parts-${{ github.run_id }}-${{ github.run_attempt }} parts
+            GITHUB_SHA=0000000 key older
+            key nolist
+            key damaged
+          } >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.key.outputs.stage }}
+          key: ${{ steps.key.outputs.key }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.key.outputs.stage }}
+          key: ${{ steps.key.outputs.older }}
+      - name: Remove the list
+        env:
+          STAGE: ${{ steps.key.outputs.stage }}
+        run: mv "$STAGE/files.json" list.json
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.key.outputs.stage }}
+          key: ${{ steps.key.outputs.nolist }}
+      - name: Put the list back and change one byte of One.olean
+        env:
+          STAGE: ${{ steps.key.outputs.stage }}
+        run: |
+          mv list.json "$STAGE/files.json"
+          node -e '
+            const fs = require("node:fs");
+            const file = process.env.STAGE + "/build/lib/lean/One.olean";
+            const bytes = fs.readFileSync(file);
+            bytes[bytes.length >> 1] ^= 1;
+            fs.writeFileSync(file, bytes);
+          '
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.key.outputs.stage }}
+          key: ${{ steps.key.outputs.damaged }}
+
+  spoiled:
+    name: Use the ${{ matrix.kind }} cache (${{ matrix.os }})
+    needs: spoil
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        kind: [older, nolist, damaged]
+        include:
+          - kind: older
+            hit: partial
+          - kind: nolist
+            hit: none
+          - kind: damaged
+            hit: exact
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/parts
+          cache-key-suffix: ${{ matrix.kind }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: The cache hit is ${{ matrix.hit }}
+        env:
+          HIT: ${{ steps.zan.outputs.cache-hit }}
+        run: test "$HIT" = ${{ matrix.hit }}
+      - name: The action did not use a build that it cannot trust
+        working-directory: test/parts
+        run: |
+          if [ "${{ matrix.kind }}" = older ]; then
+            lake build --no-build
+          else
+            test ! -e .lake/build
+          fi
+      - name: lake build
+        working-directory: test/parts
+        run: |
+          lake build
+          test "$(lake exe app)" = "zan near 2"
+
+  mended:
+    name: After the ${{ matrix.kind }} cache
+    needs: spoiled
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [older, nolist, damaged]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The key of the job before
+        id: key
+        run: node test/key.ts test/parts ${{ matrix.kind }}-${{ github.run_id }}-${{ github.run_attempt }} spoiled >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: saved
+        with:
+          path: ${{ steps.key.outputs.stage }}
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      - name: The job before saved only a build that changed
+        env:
+          SAVED: ${{ steps.saved.outputs.cache-hit }}
+        run: |
+          if [ "${{ matrix.kind }}" = older ]; then
+            test "$SAVED" != true
+          else
+            test "$SAVED" = true
+          fi
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/parts
+          cache-key-suffix: ${{ matrix.kind }}-${{ github.run_id }}-${{ github.run_attempt }}
+          cache: read-only
+      - name: lake build has nothing to build
+        working-directory: test/parts
+        run: lake build --no-build
+
+  # Two jobs of one commit that build different targets both save. A later
+  # job that builds both saves both.
+  two-one:
+    name: Build One only
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/parts
+          cache-key-suffix: two-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: lake build One
+        working-directory: test/parts
+        run: lake build One
+
+  two-two:
+    name: Build Two only
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/parts
+          cache-key-suffix: two-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: lake build Two
+        working-directory: test/parts
+        run: lake build Two
+
+  two-both:
+    name: Build One and Two
+    needs: [two-one, two-two]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The key of the job two-one
+        id: key-two-one
+        run: node test/key.ts test/parts two-${{ github.run_id }}-${{ github.run_attempt }} two-one >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: saved-two-one
+        with:
+          path: ${{ steps.key-two-one.outputs.stage }}
+          key: ${{ steps.key-two-one.outputs.key }}
+          lookup-only: true
+      - name: The job two-one saved its build
+        env:
+          SAVED: ${{ steps.saved-two-one.outputs.cache-hit }}
+        run: test "$SAVED" = true
+      - name: The key of the job two-two
+        id: key-two-two
+        run: node test/key.ts test/parts two-${{ github.run_id }}-${{ github.run_attempt }} two-two >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: saved-two-two
+        with:
+          path: ${{ steps.key-two-two.outputs.stage }}
+          key: ${{ steps.key-two-two.outputs.key }}
+          lookup-only: true
+      - name: The job two-two saved its build
+        env:
+          SAVED: ${{ steps.saved-two-two.outputs.cache-hit }}
+        run: test "$SAVED" = true
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/parts
+          cache-key-suffix: two-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: The cache hit is exact
+        env:
+          HIT: ${{ steps.zan.outputs.cache-hit }}
+        run: test "$HIT" = exact
+      - name: lake build One Two
+        working-directory: test/parts
+        run: lake build One Two
+
+  two-last:
+    name: Nothing to build after One and Two
+    needs: two-both
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/parts
+          cache-key-suffix: two-${{ github.run_id }}-${{ github.run_attempt }}
+          cache: read-only
+      - name: The cache hit is exact
+        env:
+          HIT: ${{ steps.zan.outputs.cache-hit }}
+        run: test "$HIT" = exact
+      - name: lake build has nothing to build
+        working-directory: test/parts
+        run: lake build --no-build One Two
+
+  # The caches of v1.2.0 have no list of their files.
+  old:
+    name: Save a cache with v1.2.0 (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: tamnd/setup-zan@109d7797ef0da8b72a27ca7504f79cd29bc853a1 # v1.2.0
+        id: zan
+        with:
+          working-directory: test/basic
+          cache-key-suffix: old-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: lake build
+        working-directory: test/basic
+        run: lake build
+
+  old-next:
+    name: After a cache of v1.2.0 (${{ matrix.os }})
+    needs: old
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/basic
+          cache-key-suffix: old-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: The cache hit is none
+        env:
+          HIT: ${{ steps.zan.outputs.cache-hit }}
+        run: test "$HIT" = none
+      - name: lake build
+        working-directory: test/basic
+        run: |
+          test ! -e .lake/build
+          lake build
+
+  # This project uses another commit of Batteries than Mathlib does. zan and
+  # Mathlib refuse to get the Mathlib cache for it, so Lake builds Batteries,
+  # and the action stores that build.
+  other:
+    name: Another commit of a package of Mathlib, first run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/other
+          mathlib-cache: "false"
+          cache-key-suffix: other-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: The cache hit is none
+        env:
+          HIT: ${{ steps.zan.outputs.cache-hit }}
+        run: test "$HIT" = none
+      - name: lake build
+        working-directory: test/other
+        run: |
+          lake build
+          git diff --exit-code lake-manifest.json
+
+  other-again:
+    name: Another commit of a package of Mathlib, second run
+    needs: other
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/other
+          mathlib-cache: "false"
+          cache-key-suffix: other-${{ github.run_id }}-${{ github.run_attempt }}
+          cache: read-only
+      - name: The cache hit is exact
+        env:
+          HIT: ${{ steps.zan.outputs.cache-hit }}
+        run: test "$HIT" = exact
+      - name: lake build has nothing to build
+        working-directory: test/other
+        run: |
+          test -d .lake/packages/batteries/.lake/build
+          lake build --no-build

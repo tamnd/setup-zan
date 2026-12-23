@@ -23,7 +23,7 @@ inputs:
     required: false
     default: auto
   cache:
-    description: Restore the build of the project at the start of the job and save it at the end. `true`, `false`, or `read-only` to restore and not save. Pull requests from forks always use `read-only`.
+    description: Restore the build of the project at the start of the job, and save it at the end if it changed, also after a failed step. `true`, `false`, or `read-only` to restore and not save. Pull requests from forks always use `read-only`.
     required: false
     default: "true"
   cache-key-suffix:
@@ -43,10 +43,10 @@ outputs:
   mathlib:
     description: "`true` if the action got the Mathlib cache."
   cache-hit:
-    description: "`exact` if the cache of this commit was found, `partial` for the cache of an earlier commit, `none` for no cache."
+    description: "`exact` if a cache of this commit was found, from any job, `partial` for the cache of an earlier commit, `none` for no cache. It does not tell if the build passed."
 
 runs:
   using: node24
   main: dist/index.js
   post: dist/index.js
-  post-if: success()
+  post-if: "!cancelled()"

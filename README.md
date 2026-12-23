@@ -28,9 +28,33 @@ After the action, run your usual commands: `lake build`, `lake test`, `lake exe 
 
 On a GitHub-hosted runner, also in a `container:` job, the action sets `ZAN_NO_SYNC=1` for zan 0.0.7 and later, unless you set it yourself. Then a toolchain install does not wait until its data is on the disk, because GitHub throws the machine away after the job. On a self-hosted runner, zan still waits for the disk. To keep the syncs on a GitHub-hosted runner too, set `ZAN_NO_SYNC: 0` in the `env` of the job; an empty value and `false` also keep them.
 
-The cache holds only what you cannot download again: the build of your project and of the packages that have no remote cache. Mathlib comes from the Mathlib cache, and the toolchain from its release, so the cache stays small. The action saves the cache at the end of a job that passed, and only when the cache of this commit was not there yet.
+## The cache
 
-The cache keys start with `setup-zan-v2`. The mode (`all` or `needed`) and the `cache-key-suffix` have their own parts of the key, so a job never restores the cache of a job with another mode or suffix. Versions up to v1.0.1 used `setup-zan-v1` keys. The first run after an update from them has no cache.
+The action stores the build that Lake made on the runner, and nothing that you can download again:
+
+- the build of your project (`.lake/build`),
+- the build of each package that the Mathlib cache does not have, also of packages with a `path` in the workspace.
+
+It never stores the files of Mathlib. They come from the Mathlib cache in each job, and the toolchain comes from its release. The action also does not store a package at the commit that Mathlib uses, because the Mathlib cache has it. So the cache stays small. With `mathlib-cache: false`, the action has no other source for Mathlib, so it does store the modules of Mathlib that Lake built.
+
+If your project has another commit of a package than Mathlib uses, for example of Batteries, `zan cache get` stops with an error, as `lake exe cache get` does. Use the commit of Mathlib, or set `mathlib-cache: false`.
+
+**The list of files.** Each cache has a list of its files with their SHA-256. At the next restore, the action checks each file. If a file of a package is missing or differs, the action does not use the build of that package, writes a warning, and Lake builds it again. A cache with no list is not used.
+
+**When it saves.** The action saves at the end of the job, also when a step failed, so the next run does not build the good modules again. It saves nothing when:
+
+- the job was cancelled or ran out of time, because a stopped Lake can leave half-written files,
+- the build is the same as the restored one,
+- the job has the cache of this commit already,
+- the pull request comes from a fork: that code is not trusted, and its cache would only be visible to that pull request.
+
+If a step ran out of time (`timeout-minutes` of a step), the action saves the build without the modules that Lake did not finish.
+
+**The keys.** The key has the runner system, the project directory, the mode (`all` or `needed`), the `cache-key-suffix`, the toolchain, the manifest, the commit and the job name. So a job never restores the cache of another toolchain, mode or suffix. Two jobs of one commit both save. A job first tries the caches of its commit, from any job, and then the newest one. The jobs of a matrix all have the same job name. If they build different things, give each one a `cache-key-suffix`.
+
+**Always run your build.** `cache-hit: exact` means that a job of this commit saved a cache. It does not mean that the build passed, because the action also saves after a failed step. So do not use it to skip `lake build`. If nothing changed, the build takes only a moment.
+
+The keys start with `setup-zan-v3`. Versions up to v1.2.0 used other keys, so the first run after an update from them has no cache.
 
 ## Inputs
 
@@ -68,7 +92,7 @@ If a later step imports a Mathlib module that no file of the project imports, La
 | `zan-version` | The zan version that the action installed. |
 | `toolchain` | The toolchain of the project. |
 | `mathlib` | `true` if the action got the Mathlib cache. |
-| `cache-hit` | `exact` for the cache of this commit, `partial` for the cache of an earlier commit, `none` for no cache. |
+| `cache-hit` | `exact` for a cache of this commit, from any job, `partial` for the cache of an earlier commit, `none` for no cache. |
 
 ## Speed
 
@@ -87,6 +111,8 @@ The setup-zan cache holds about 0.2 MiB. The lean-action cache holds about 2.1 G
 ## Security
 
 The action downloads zan from its GitHub release and checks the SHA-256 of the archive against the checksum file of the release.
+
+The action treats a restored cache as data that it does not trust. It puts files only in the `.lake/build` directories of the project and of the packages in its manifest, follows no link, and uses no build that has a link in it. The list of files finds damage. It does not prove who made the cache: a workflow of your repository that can save a cache can also save a list.
 
 ## License
 

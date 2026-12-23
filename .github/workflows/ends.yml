@@ -1,0 +1,205 @@
+name: Ends
+
+# How a job ends decides what the action saves. Some jobs here fail or stop on
+# purpose, so this is not a check of a pull request. The run is good when all
+# jobs with a name that starts with "After" pass.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fails:
+    name: Fails after the build
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/parts
+          cache-key-suffix: fails-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: lake build
+        working-directory: test/parts
+        run: lake build
+      - run: exit 1
+
+  after-fails:
+    name: After a failed job
+    needs: fails
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/parts
+          cache-key-suffix: fails-${{ github.run_id }}-${{ github.run_attempt }}
+          cache: read-only
+      - name: The cache hit is exact
+        env:
+          HIT: ${{ steps.zan.outputs.cache-hit }}
+        run: test "$HIT" = exact
+      - name: lake build has nothing to build
+        working-directory: test/parts
+        run: lake build --no-build
+
+  # A step that runs out of time only makes the job fail. Then the action
+  # saves the build, but not the module that Lake did not finish.
+  step:
+    name: A step runs out of time
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/parts
+          cache-key-suffix: step-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: lake build
+        working-directory: test/parts
+        run: lake build
+      - name: Leave half of Two.olean and wait
+        working-directory: test/parts/.lake/build/lib/lean
+        timeout-minutes: 1
+        run: |
+          truncate -s 1000 Two.olean
+          sleep 300
+
+  after-step:
+    name: After a step that ran out of time
+    needs: step
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/parts
+          cache-key-suffix: step-${{ github.run_id }}-${{ github.run_attempt }}
+          cache: read-only
+      - name: The cache hit is exact
+        env:
+          HIT: ${{ steps.zan.outputs.cache-hit }}
+        run: test "$HIT" = exact
+      - name: Lake builds only Two again
+        working-directory: test/parts
+        run: |
+          lake build --no-build One
+          test ! -e .lake/build/lib/lean/Two.olean
+          if lake build --no-build Two; then
+            exit 1
+          fi
+          lake build
+          test "$(lake exe app)" = "zan near 2"
+
+  timeout:
+    name: The job runs out of time
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/basic
+          cache-key-suffix: timeout-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: lake build
+        working-directory: test/basic
+        run: lake build
+      - run: sleep 600
+
+  after-timeout:
+    name: After a job that ran out of time
+    needs: timeout
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The key of the job timeout
+        id: key-timeout
+        run: node test/key.ts test/basic timeout-${{ github.run_id }}-${{ github.run_attempt }} timeout >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: saved-timeout
+        with:
+          path: ${{ steps.key-timeout.outputs.stage }}
+          key: ${{ steps.key-timeout.outputs.key }}
+          lookup-only: true
+      - name: The job timeout saved nothing
+        env:
+          SAVED: ${{ steps.saved-timeout.outputs.cache-hit }}
+        run: test "$SAVED" != true
+
+  # The second job of the matrix fails, and GitHub then cancels the first one.
+  cancel:
+    name: Cancelled (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        part: [build, fail]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: matrix.part == 'fail'
+        run: |
+          sleep 90
+          exit 1
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/basic
+          cache-key-suffix: cancel-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: lake build
+        working-directory: test/basic
+        run: lake build
+      - run: sleep 600
+
+  after-cancel:
+    name: After a cancelled job
+    needs: cancel
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The key of the job cancel
+        id: key-cancel
+        run: node test/key.ts test/basic cancel-${{ github.run_id }}-${{ github.run_attempt }} cancel >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: saved-cancel
+        with:
+          path: ${{ steps.key-cancel.outputs.stage }}
+          key: ${{ steps.key-cancel.outputs.key }}
+          lookup-only: true
+      - name: The job cancel saved nothing
+        env:
+          SAVED: ${{ steps.saved-cancel.outputs.cache-hit }}
+        run: test "$SAVED" != true

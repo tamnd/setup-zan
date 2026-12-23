@@ -1,0 +1,21 @@
+name = "parts"
+defaultTargets = ["One", "Two", "app"]
+
+# A path package outside the project, and one in it.
+[[require]]
+name = "dep"
+path = "../dep"
+
+[[require]]
+name = "near"
+path = "near"
+
+[[lean_lib]]
+name = "One"
+
+[[lean_lib]]
+name = "Two"
+
+[[lean_exe]]
+name = "app"
+root = "Main"

@@ -5,8 +5,9 @@
     "moduleResolution": "bundler",
     "strict": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "test/unit"]
+  "include": ["src", "test/unit", "test/key.ts"]
 }

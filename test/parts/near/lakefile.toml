@@ -1,0 +1,4 @@
+name = "near"
+
+[[lean_lib]]
+name = "Near"

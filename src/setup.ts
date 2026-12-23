@@ -1,15 +1,14 @@
 // The main step: install zan and the toolchain, restore the cache, and get
 // the Mathlib cache.
 
-import * as crypto from "node:crypto";
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
 import * as cache from "@actions/cache";
 import * as core from "@actions/core";
+import { check, isRealDir, LIST, List, merge, parseList, digest, walk } from "./build";
 import { gitPackages, isPackageName, packageDirs, readManifest } from "./manifest";
 import { needsAll, projectFiles } from "./needed";
-import { cacheKeys, mib, move, readToolchain, size, usesMathlib } from "./project";
+import { cacheKeys, Keys, mib, readToolchain, stageDir, usesMathlib } from "./project";
 import { output, run } from "./run";
 import { EXE, installZan, resolveVersion } from "./zan";
 
@@ -45,11 +44,7 @@ export async function setup(): Promise<void> {
     return;
   }
   const mode = cacheMode(core.getInput("cache"));
-  const stage = path.join(
-    process.env.RUNNER_TEMP ?? os.tmpdir(),
-    "setup-zan",
-    crypto.createHash("sha256").update(project).digest("hex").slice(0, 12),
-  );
+  const stage = stageDir(project);
 
   // The toolchain and the packages do not depend on each other, so the
   // action gets them at the same time.
@@ -80,18 +75,23 @@ export async function setup(): Promise<void> {
     await core.group("Get the Mathlib cache", () => run(zan, ["cache", "get"], project));
   }
 
-  const { key, restoreKeys } = cacheKeys(project, toolchain, core.getInput("cache-key-suffix"), closure);
+  const keys = cacheKeys(project, toolchain, core.getInput("cache-key-suffix"), closure);
   let hit = "none";
   if (mode !== "false") {
-    hit = await core.group("Restore the build", () => restore(stage, key, restoreKeys, project));
+    const found = await core.group("Restore the build", () => restore(stage, keys, project));
+    if (found) {
+      await placePackages(stage, project, workspace, lake);
+      hit = found.startsWith(keys.commit) ? "exact" : "partial";
+      core.saveState("found", found);
+    }
+    fs.rmSync(stage, { recursive: true, force: true });
   }
   core.setOutput("cache-hit", hit);
-  await placePackages(stage, project, lake);
 
   core.saveState("project", project);
+  core.saveState("workspace", workspace);
   core.saveState("stage", stage);
-  core.saveState("key", key);
-  core.saveState("hit", hit);
+  core.saveState("key", keys.key);
   core.saveState("mode", mode);
   core.saveState("mathlib", String(mathlib));
 }
@@ -321,29 +321,86 @@ async function fetchPackages(project: string): Promise<void> {
   );
 }
 
-/** Restore the cache into `stage`, and put the build of the project in place. */
-async function restore(stage: string, key: string, restoreKeys: string[], project: string): Promise<string> {
+/**
+ * Restore the cache into `stage`, check it, and put the build of the project
+ * in place. The result is the key of the cache, or `undefined` if there is
+ * no cache or nothing in it is good.
+ */
+async function restore(stage: string, keys: Keys, project: string): Promise<string | undefined> {
   fs.rmSync(stage, { recursive: true, force: true });
   let found: string | undefined;
   try {
-    found = await cache.restoreCache([stage], key, restoreKeys);
+    found = await cache.restoreCache([stage], keys.key, keys.restoreKeys);
   } catch (err) {
     core.warning(`setup-zan could not restore the cache: ${err instanceof Error ? err.message : String(err)}`);
   }
   if (!found) {
-    core.info(`No cache for ${key}`);
-    return "none";
+    core.info(`No cache for ${keys.key}`);
+    return undefined;
   }
-  core.info(`Restored ${mib(size(stage))} from ${found}`);
+  const good = await checkStage(stage);
+  core.info(good.log);
+  for (const warning of good.warnings) {
+    core.warning(warning);
+  }
+  if (good.digest === undefined || good.builds === 0) {
+    core.info(`The action uses nothing of ${found}`);
+    return undefined;
+  }
+  if (good.warnings.length === 0) {
+    core.saveState("digest", good.digest);
+  }
   const build = path.join(stage, "build");
-  const target = path.join(project, ".lake", "build");
-  if (fs.existsSync(build) && !fs.existsSync(target)) {
-    move(build, target);
-    core.info("Restored the build of the project");
-  } else if (!fs.existsSync(build)) {
-    core.info(`The cache has no build of the project, only: ${fs.readdirSync(stage).join(", ")}`);
+  if (isRealDir(build)) {
+    const count = merge(build, path.join(project, ".lake", "build"), walk(build).files);
+    core.info(`Restored ${count} files of the build of the project from ${found}`);
   }
-  return found === key ? "exact" : "partial";
+  return found;
+}
+
+/**
+ * Check each build in `stage` against the list of the cache, and delete the
+ * ones that differ, so that Lake builds them. The cache can be damaged or
+ * can come from someone else, so this follows no link and takes no path from
+ * the list.
+ */
+export async function checkStage(
+  stage: string,
+): Promise<{ builds: number; digest?: string; log: string; warnings: string[] }> {
+  const start = performance.now();
+  const file = path.join(stage, LIST);
+  let list: List | undefined;
+  if (isRealDir(stage) && fs.lstatSync(file, { throwIfNoEntry: false })?.isFile()) {
+    list = parseList(fs.readFileSync(file, "utf8"));
+  }
+  if (!list) {
+    fs.rmSync(stage, { recursive: true, force: true });
+    return { builds: 0, log: "", warnings: ["The cache has no good list of its files, so the action does not use it"] };
+  }
+  const names = fs.existsSync(path.join(stage, "build")) ? ["build"] : [];
+  const packages = path.join(stage, "packages");
+  if (isRealDir(packages)) {
+    names.push(...fs.readdirSync(packages).map((name) => `packages/${name}`));
+  } else {
+    fs.rmSync(packages, { recursive: true, force: true });
+  }
+  const warnings: string[] = [];
+  for (const name of names) {
+    const why = await check(path.join(stage, name), name, list);
+    if (why) {
+      fs.rmSync(path.join(stage, name), { recursive: true, force: true });
+      const what = name === "build" ? "the project" : `the package ${name.slice("packages/".length)}`;
+      warnings.push(`The cached build of ${what} is damaged (${why}), so the action does not use it`);
+    }
+  }
+  const bytes = [...list.values()].reduce((sum, entry) => sum + entry.size, 0);
+  const seconds = ((performance.now() - start) / 1000).toFixed(2);
+  return {
+    builds: names.length - warnings.length,
+    digest: digest(fs.readFileSync(file, "utf8")),
+    log: `Checked ${list.size} files (${mib(bytes)}) of the cache in ${seconds} s`,
+    warnings,
+  };
 }
 
 /**
@@ -351,34 +408,30 @@ async function restore(stage: string, key: string, restoreKeys: string[], projec
  * packages first, so if a package is not there, the action runs `lake env`
  * once, which clones the packages and builds nothing.
  */
-async function placePackages(stage: string, project: string, lake: string): Promise<void> {
+async function placePackages(stage: string, project: string, workspace: string, lake: string): Promise<void> {
   const restored = path.join(stage, "packages");
-  if (!fs.existsSync(restored)) {
+  if (!isRealDir(restored)) {
     return;
   }
   const names = fs.readdirSync(restored).filter((name) => isPackageName(name));
-  const missing = (dirs: Map<string, string>) =>
-    names.some((name) => !dirs.has(name) || !fs.existsSync(dirs.get(name) as string));
-  let dirs = packageDirs(project);
-  if (missing(dirs)) {
+  let dirs = packageDirs(project, workspace);
+  if (names.some((name) => !fs.existsSync(dirs.get(name)?.root ?? ""))) {
     try {
       await core.group("Resolve the packages with Lake", () => run(lake, ["env"], project, true));
     } catch (err) {
       core.warning(`setup-zan could not get the packages: ${err instanceof Error ? err.message : String(err)}`);
       return;
     }
-    dirs = packageDirs(project);
+    dirs = packageDirs(project, workspace);
   }
   for (const name of names) {
-    const root = dirs.get(name);
+    const root = dirs.get(name)?.root;
     if (!root || !fs.existsSync(root)) {
       core.info(`The project has no package ${name} now, so its build is not used`);
       continue;
     }
-    const target = path.join(root, ".lake", "build");
-    if (!fs.existsSync(target)) {
-      move(path.join(restored, name), target);
-      core.info(`Restored the build of the package ${name}`);
-    }
+    const from = path.join(restored, name);
+    const count = merge(from, path.join(root, ".lake", "build"), walk(from).files);
+    core.info(`Restored ${count} files of the build of the package ${name}`);
   }
 }

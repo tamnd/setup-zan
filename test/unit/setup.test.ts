@@ -126,6 +126,27 @@ test("the first file that zan cannot use names the reason", () => {
   assert.equal(needsAll([{ path: "Gone.lean" }], read), undefined);
 });
 
+test("a link to a .lean file is read through the link, as zan reads it", () => {
+  // zan reads a link to a file by its link name, also when the target is in
+  // a directory that zan does not read or outside the project.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sz-"));
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "sz-"));
+  fs.mkdirSync(path.join(dir, ".hidden"));
+  fs.writeFileSync(path.join(dir, ".hidden", "All.lean"), "import Mathlib\n");
+  fs.writeFileSync(path.join(outside, "Some.lean"), "import Mathlib.Logic.Basic\n");
+  fs.symlinkSync(path.join(".hidden", "All.lean"), path.join(dir, "All.lean"));
+  fs.symlinkSync(path.join(outside, "Some.lean"), path.join(dir, "Some.lean"));
+  const text = ["120000 aaaa 0\tAll.lean", "120000 bbbb 0\tSome.lean", ""].join("\0");
+  const isDir = (file: string) => fs.statSync(path.join(dir, file)).isDirectory();
+  const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
+  const entries = trackedEntries(text, isDir);
+  assert.deepEqual(entries, [{ path: "All.lean" }, { path: "Some.lean" }]);
+  assert.equal(needsAll(entries, read), "All.lean imports all of Mathlib");
+  assert.equal(needsAll([{ path: "Some.lean" }], read), undefined);
+  fs.rmSync(dir, { recursive: true });
+  fs.rmSync(outside, { recursive: true });
+});
+
 test("git ls-files gives the .lean files and the links to directories", () => {
   const text = [
     "100644 aaaa 0\tA.lean",

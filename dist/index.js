@@ -70859,19 +70859,18 @@ function neededResult(text) {
     }
     got = true;
     const modules = Number(event.modules);
-    const all = Number(event.all);
+    const all = typeof event.all === "number" ? event.all : void 0;
     if (event.needed === false) {
       closure = void 0;
       log2.push(`Got all ${modules} Mathlib modules, because this project is Mathlib`);
     } else if (typeof event.closure === "string" && /^[0-9a-f]{1,64}$/.test(event.closure)) {
-      if (modules >= all) {
+      if (all !== void 0 && modules >= all) {
         closure = void 0;
         log2.push(`Got all ${all} Mathlib modules, because the project imports all of them`);
       } else {
         closure = event.closure;
-        log2.push(
-          `Got ${modules} of ${all} Mathlib modules, the ones that the project imports (closure ${closure}). To get all of them, set mathlib-cache: all`
-        );
+        const what = all === void 0 ? `the ${modules} Mathlib ${modules === 1 ? "module" : "modules"} that the project imports` : `${modules} of ${all} Mathlib modules, the ones that the project imports`;
+        log2.push(`Got ${what} (closure ${closure}). To get all of them, set mathlib-cache: all`);
       }
     } else {
       closure = "none";

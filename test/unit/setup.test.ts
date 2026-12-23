@@ -64,6 +64,18 @@ test("the closure comes from the cache.got event", () => {
   assert.equal(neededResult('{"zan":1,"type":"cache.got","needed":true,"modules":0}\n').closure, "none");
 });
 
+test("an event without the number of all modules gives the closure and no NaN", () => {
+  const event = (modules: number) => `{"zan":1,"type":"cache.got","needed":true,"closure":"0a","modules":${modules}}\n`;
+  assert.deepEqual(neededResult(event(2131)), {
+    closure: "0a",
+    fallback: undefined,
+    log: ["Got the 2131 Mathlib modules that the project imports (closure 0a). To get all of them, set mathlib-cache: all"],
+  });
+  assert.deepEqual(neededResult(event(1)).log, [
+    "Got the 1 Mathlib module that the project imports (closure 0a). To get all of them, set mathlib-cache: all",
+  ]);
+});
+
 test("a get of all modules has the keys of all", () => {
   const mathlib = neededResult('{"zan":1,"type":"cache.got","needed":false,"modules":9211}\n');
   assert.equal(mathlib.closure, undefined);

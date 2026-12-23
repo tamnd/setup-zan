@@ -260,21 +260,23 @@ export function neededResult(text: string): { closure?: string; log: string[]; f
     }
     got = true;
     const modules = Number(event.modules);
-    const all = Number(event.all);
+    // zan up to 0.0.10 tells how many modules a get of all would have.
+    const all = typeof event.all === "number" ? event.all : undefined;
     if (event.needed === false) {
       // In Mathlib itself, zan gets all.
       closure = undefined;
       log.push(`Got all ${modules} Mathlib modules, because this project is Mathlib`);
     } else if (typeof event.closure === "string" && /^[0-9a-f]{1,64}$/.test(event.closure)) {
-      if (modules >= all) {
+      if (all !== undefined && modules >= all) {
         closure = undefined;
         log.push(`Got all ${all} Mathlib modules, because the project imports all of them`);
       } else {
         closure = event.closure;
-        log.push(
-          `Got ${modules} of ${all} Mathlib modules, the ones that the project imports (closure ${closure}). ` +
-            "To get all of them, set mathlib-cache: all",
-        );
+        const what =
+          all === undefined
+            ? `the ${modules} Mathlib ${modules === 1 ? "module" : "modules"} that the project imports`
+            : `${modules} of ${all} Mathlib modules, the ones that the project imports`;
+        log.push(`Got ${what} (closure ${closure}). To get all of them, set mathlib-cache: all`);
       }
     } else {
       closure = "none";

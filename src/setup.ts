@@ -9,7 +9,7 @@ import * as cache from "@actions/cache";
 import * as core from "@actions/core";
 import { gitPackages, isPackageName, packageDirs, readManifest } from "./manifest";
 import { cacheKeys, mib, move, readToolchain, size, usesMathlib } from "./project";
-import { run } from "./run";
+import { output, run } from "./run";
 import { EXE, installZan, resolveVersion } from "./zan";
 
 export async function setup(): Promise<void> {
@@ -49,12 +49,6 @@ export async function setup(): Promise<void> {
     "setup-zan",
     crypto.createHash("sha256").update(project).digest("hex").slice(0, 12),
   );
-  const { key, restoreKeys } = cacheKeys(project, toolchain, core.getInput("cache-key-suffix"));
-  let hit = "none";
-  if (mode !== "false") {
-    hit = await core.group("Restore the build", () => restore(stage, key, restoreKeys, project));
-  }
-  core.setOutput("cache-hit", hit);
 
   // The toolchain and the packages do not depend on each other, so the
   // action gets them at the same time.
@@ -71,11 +65,24 @@ export async function setup(): Promise<void> {
     }
   });
 
-  const mathlib = wantMathlib(core.getInput("mathlib-cache"), project);
+  // The key of a needed get names the modules that it got, so the action
+  // restores the build after the get.
+  const want = mathlibCache(core.getInput("mathlib-cache"), project);
+  const mathlib = want !== "none";
   core.setOutput("mathlib", String(mathlib));
-  if (mathlib) {
+  let closure: string | undefined;
+  if (want === "all") {
     await core.group("Get the Mathlib cache", () => run(zan, ["cache", "get"], project));
+  } else if (want === "needed") {
+    closure = await core.group("Get the Mathlib modules that the project imports", () => getNeeded(zan, project));
   }
+
+  const { key, restoreKeys } = cacheKeys(project, toolchain, core.getInput("cache-key-suffix"), closure);
+  let hit = "none";
+  if (mode !== "false") {
+    hit = await core.group("Restore the build", () => restore(stage, key, restoreKeys, project));
+  }
+  core.setOutput("cache-hit", hit);
   await placePackages(stage, project, lake);
 
   core.saveState("project", project);
@@ -128,15 +135,76 @@ function fromFork(): boolean {
   }
 }
 
-function wantMathlib(input: string, project: string): boolean {
+/**
+ * What the `mathlib-cache` input asks for: all of the Mathlib cache, only the
+ * modules that the project imports, or nothing. `auto` and `needed` get
+ * nothing when the project does not depend on Mathlib.
+ */
+export function mathlibCache(input: string, project: string): "all" | "needed" | "none" {
   const value = input.trim().toLowerCase() || "auto";
-  if (value === "auto") {
-    return usesMathlib(project);
+  switch (value) {
+    case "auto":
+      return usesMathlib(project) ? "all" : "none";
+    case "needed":
+      return usesMathlib(project) ? "needed" : "none";
+    case "true":
+      return "all";
+    case "false":
+      return "none";
+    default:
+      throw new Error(`mathlib-cache must be auto, needed, true or false, not "${input}"`);
   }
-  if (value !== "true" && value !== "false") {
-    throw new Error(`mathlib-cache must be auto, true or false, not "${input}"`);
+}
+
+/**
+ * Run `zan cache get --needed` and give the digest of the modules that it
+ * got: `none` when the project imports no module of the cache, and `all`
+ * in Mathlib itself.
+ */
+async function getNeeded(zan: string, project: string): Promise<string> {
+  const text = await output(zan, ["--json", "cache", "get", "--needed"], project);
+  const got = neededResult(text);
+  for (const line of got.log) {
+    core.info(line);
   }
-  return value === "true";
+  return got.closure;
+}
+
+/**
+ * The digest in the `cache.got` event of the JSON lines of
+ * `zan --json cache get --needed`, and the lines for the log.
+ */
+export function neededResult(text: string): { closure: string; log: string[] } {
+  const log: string[] = [];
+  let closure = "none";
+  for (const line of text.split("\n")) {
+    if (line.trim() === "") {
+      continue;
+    }
+    let event: Record<string, unknown>;
+    try {
+      event = JSON.parse(line) as Record<string, unknown>;
+    } catch {
+      log.push(line);
+      continue;
+    }
+    if (event.type !== "cache.got") {
+      const message = typeof event.message === "string" ? event.message : line;
+      log.push(event.type === "warning" || event.type === "error" ? `${event.type}: ${message}` : message);
+      continue;
+    }
+    if (event.needed === false) {
+      // In Mathlib itself, zan gets all.
+      closure = "all";
+      log.push(`Got all ${String(event.modules)} Mathlib modules`);
+    } else if (typeof event.closure === "string" && /^[0-9a-f]{1,64}$/.test(event.closure)) {
+      closure = event.closure;
+      log.push(`Got ${String(event.modules)} of ${String(event.all)} Mathlib modules (closure ${closure})`);
+    } else {
+      log.push("No file of the project imports a module of the Mathlib cache, so zan got nothing");
+    }
+  }
+  return { closure, log };
 }
 
 /**

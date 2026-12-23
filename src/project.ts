@@ -42,21 +42,38 @@ export function mathlibPackages(project: string): Set<string> {
   return new Set(["mathlib", ...manifestPackages(path.join(mathlib, "lake-manifest.json"))]);
 }
 
-/** The cache key and the keys to try when it is missing. */
-export function cacheKeys(project: string, toolchain: string, suffix: string): { key: string; restoreKeys: string[] } {
+/**
+ * The cache key and the keys to try when it is missing. `closure` is the
+ * digest of the Mathlib modules that `zan cache get --needed` got, or
+ * `undefined` when the action got all of the Mathlib cache or none.
+ *
+ * Each field ends with `-`, and no field contains `-` itself: the mode is
+ * `all` or `needed`, the suffix and the paths are hashes of a fixed length,
+ * and `-` in the toolchain becomes `_`. So a restore key of one mode,
+ * suffix or toolchain is never a prefix of a key of another one. A needed
+ * get also has the closure after the manifest.
+ */
+export function cacheKeys(
+  project: string,
+  toolchain: string,
+  suffix: string,
+  closure?: string,
+): { key: string; restoreKeys: string[] } {
   const short = (text: string) => crypto.createHash("sha256").update(text).digest("hex").slice(0, 16);
   const manifest = path.join(project, "lake-manifest.json");
   const lock = fs.existsSync(manifest) ? short(fs.readFileSync(manifest, "utf8")) : "none";
   const workspace = process.env.GITHUB_WORKSPACE ?? process.cwd();
   const where = short(path.relative(workspace, project).split(path.sep).join("/"));
-  const name = toolchain.replace(/[^A-Za-z0-9._-]+/g, "-");
-  const extra = suffix.trim() === "" ? "" : `${suffix.trim()}-`;
-  const base = `setup-zan-v1-${process.platform}-${process.arch}-${where}-${name}-${extra}`;
+  const mode = closure === undefined ? "all" : "needed";
+  const name = toolchain.replace(/[^A-Za-z0-9.]+/g, "_");
+  const base = `setup-zan-v2-${process.platform}-${process.arch}-${where}-${mode}-${short(suffix.trim())}-${name}-`;
   const withManifest = `${base}${lock}-`;
-  return {
-    key: `${withManifest}${process.env.GITHUB_SHA ?? "local"}`,
-    restoreKeys: [withManifest, base],
-  };
+  const sha = process.env.GITHUB_SHA ?? "local";
+  if (closure === undefined) {
+    return { key: `${withManifest}${sha}`, restoreKeys: [withManifest, base] };
+  }
+  const withClosure = `${withManifest}${closure.replace(/[^A-Za-z0-9]+/g, "")}-`;
+  return { key: `${withClosure}${sha}`, restoreKeys: [withClosure, withManifest, base] };
 }
 
 /** Move the directory `from` to `to`, and copy it if a rename is not possible. */

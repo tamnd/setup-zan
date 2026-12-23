@@ -7,7 +7,7 @@ branding:
 
 inputs:
   version:
-    description: The zan version, for example `0.0.8`, or `latest`. The default is the version that this release of the action names.
+    description: The zan version, for example `0.0.9`, or `latest`. The default is the version that this release of the action names.
     required: false
     default: ""
   working-directory:
@@ -19,7 +19,7 @@ inputs:
     required: false
     default: ""
   mathlib-cache:
-    description: Get the Mathlib cache with `zan cache get`. `auto` gets it when the project depends on Mathlib. `true` or `false` turns it on or off.
+    description: Get the Mathlib cache with `zan cache get`. `auto` gets it when the project depends on Mathlib. `needed` gets only the Mathlib modules that the project imports, with `zan cache get --needed`, when the project depends on Mathlib. `true` or `false` turns it on or off.
     required: false
     default: auto
   cache:

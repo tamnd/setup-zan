@@ -3391,20 +3391,20 @@ var require_data_url = __commonJS({
     }
     function percentDecode(input) {
       const length = input.length;
-      const output = new Uint8Array(length);
+      const output2 = new Uint8Array(length);
       let j = 0;
       for (let i = 0; i < length; ++i) {
         const byte = input[i];
         if (byte !== 37) {
-          output[j++] = byte;
+          output2[j++] = byte;
         } else if (byte === 37 && !(isHexCharByte(input[i + 1]) && isHexCharByte(input[i + 2]))) {
-          output[j++] = 37;
+          output2[j++] = 37;
         } else {
-          output[j++] = hexByteToNumber(input[i + 1]) << 4 | hexByteToNumber(input[i + 2]);
+          output2[j++] = hexByteToNumber(input[i + 1]) << 4 | hexByteToNumber(input[i + 2]);
           i += 2;
         }
       }
-      return length === j ? output : output.subarray(0, j);
+      return length === j ? output2 : output2.subarray(0, j);
     }
     function parseMIMEType(input) {
       input = removeHTTPWhitespace(input, true, true);
@@ -4868,8 +4868,8 @@ var require_util2 = __commonJS({
       if (buffer3[0] === 239 && buffer3[1] === 187 && buffer3[2] === 191) {
         buffer3 = buffer3.subarray(3);
       }
-      const output = textDecoder.decode(buffer3);
-      return output;
+      const output2 = textDecoder.decode(buffer3);
+      return output2;
     }
     var EnvironmentSettingsObjectBase = class {
       get baseUrl() {
@@ -5127,8 +5127,8 @@ var require_formdata = __commonJS({
         }, { __proto__: null });
         options.depth ??= depth;
         options.colors ??= true;
-        const output = nodeUtil.formatWithOptions(options, state3);
-        return `FormData ${output.slice(output.indexOf("]") + 2)}`;
+        const output2 = nodeUtil.formatWithOptions(options, state3);
+        return `FormData ${output2.slice(output2.indexOf("]") + 2)}`;
       }
     };
     iteratorMixin("FormData", FormData2, kState, "name", "value");
@@ -17757,10 +17757,10 @@ var require_receiver = __commonJS({
           this.#fragmentsBytes = 0;
           return fragments.shift();
         }
-        const output = Buffer.concat(fragments, this.#fragmentsBytes);
+        const output2 = Buffer.concat(fragments, this.#fragmentsBytes);
         this.#fragments = [];
         this.#fragmentsBytes = 0;
-        return output;
+        return output2;
       }
       parseCloseBody(data) {
         assert4(data.length !== 1);
@@ -25264,7 +25264,7 @@ var require_reflection_merge_partial = __commonJS({
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.reflectionMergePartial = void 0;
     function reflectionMergePartial4(info2, target, source) {
-      let fieldValue, input = source, output;
+      let fieldValue, input = source, output2;
       for (let field of info2.fields) {
         let name = field.localName;
         if (field.oneof) {
@@ -25273,50 +25273,50 @@ var require_reflection_merge_partial = __commonJS({
             continue;
           }
           fieldValue = group2[name];
-          output = target[field.oneof];
-          output.oneofKind = group2.oneofKind;
+          output2 = target[field.oneof];
+          output2.oneofKind = group2.oneofKind;
           if (fieldValue == void 0) {
-            delete output[name];
+            delete output2[name];
             continue;
           }
         } else {
           fieldValue = input[name];
-          output = target;
+          output2 = target;
           if (fieldValue == void 0) {
             continue;
           }
         }
         if (field.repeat)
-          output[name].length = fieldValue.length;
+          output2[name].length = fieldValue.length;
         switch (field.kind) {
           case "scalar":
           case "enum":
             if (field.repeat)
               for (let i = 0; i < fieldValue.length; i++)
-                output[name][i] = fieldValue[i];
+                output2[name][i] = fieldValue[i];
             else
-              output[name] = fieldValue;
+              output2[name] = fieldValue;
             break;
           case "message":
             let T = field.T();
             if (field.repeat)
               for (let i = 0; i < fieldValue.length; i++)
-                output[name][i] = T.create(fieldValue[i]);
-            else if (output[name] === void 0)
-              output[name] = T.create(fieldValue);
+                output2[name][i] = T.create(fieldValue[i]);
+            else if (output2[name] === void 0)
+              output2[name] = T.create(fieldValue);
             else
-              T.mergePartial(output[name], fieldValue);
+              T.mergePartial(output2[name], fieldValue);
             break;
           case "map":
             switch (field.V.kind) {
               case "scalar":
               case "enum":
-                Object.assign(output[name], fieldValue);
+                Object.assign(output2[name], fieldValue);
                 break;
               case "message":
                 let T2 = field.V.T();
                 for (let k of Object.keys(fieldValue))
-                  output[name][k] = T2.create(fieldValue[k]);
+                  output2[name][k] = T2.create(fieldValue[k]);
                 break;
             }
             break;
@@ -27269,12 +27269,12 @@ var HttpClientResponse = class {
   readBody() {
     return __awaiter(this, void 0, void 0, function* () {
       return new Promise((resolve5) => __awaiter(this, void 0, void 0, function* () {
-        let output = Buffer.alloc(0);
+        let output2 = Buffer.alloc(0);
         this.message.on("data", (chunk) => {
-          output = Buffer.concat([output, chunk]);
+          output2 = Buffer.concat([output2, chunk]);
         });
         this.message.on("end", () => {
-          resolve5(output.toString());
+          resolve5(output2.toString());
         });
       }));
     });
@@ -67490,10 +67490,10 @@ var __awaiter14 = function(thisArg, _arguments, P, generator) {
     step((generator = generator.apply(thisArg, _arguments || [])).next());
   });
 };
-function pipeResponseToStream(response, output) {
+function pipeResponseToStream(response, output2) {
   return __awaiter14(this, void 0, void 0, function* () {
     const pipeline3 = util4.promisify(stream.pipeline);
-    yield pipeline3(response.message, output);
+    yield pipeline3(response.message, output2);
   });
 }
 var DownloadProgress = class {
@@ -69726,20 +69726,22 @@ function mathlibPackages(project) {
   const mathlib = path14.join(project, ".lake", "packages", "mathlib");
   return /* @__PURE__ */ new Set(["mathlib", ...manifestPackages(path14.join(mathlib, "lake-manifest.json"))]);
 }
-function cacheKeys(project, toolchain, suffix) {
+function cacheKeys(project, toolchain, suffix, closure) {
   const short = (text) => crypto3.createHash("sha256").update(text).digest("hex").slice(0, 16);
   const manifest = path14.join(project, "lake-manifest.json");
   const lock = fs9.existsSync(manifest) ? short(fs9.readFileSync(manifest, "utf8")) : "none";
   const workspace = process.env.GITHUB_WORKSPACE ?? process.cwd();
   const where2 = short(path14.relative(workspace, project).split(path14.sep).join("/"));
-  const name = toolchain.replace(/[^A-Za-z0-9._-]+/g, "-");
-  const extra = suffix.trim() === "" ? "" : `${suffix.trim()}-`;
-  const base = `setup-zan-v1-${process.platform}-${process.arch}-${where2}-${name}-${extra}`;
+  const mode = closure === void 0 ? "all" : "needed";
+  const name = toolchain.replace(/[^A-Za-z0-9.]+/g, "_");
+  const base = `setup-zan-v2-${process.platform}-${process.arch}-${where2}-${mode}-${short(suffix.trim())}-${name}-`;
   const withManifest = `${base}${lock}-`;
-  return {
-    key: `${withManifest}${process.env.GITHUB_SHA ?? "local"}`,
-    restoreKeys: [withManifest, base]
-  };
+  const sha = process.env.GITHUB_SHA ?? "local";
+  if (closure === void 0) {
+    return { key: `${withManifest}${sha}`, restoreKeys: [withManifest, base] };
+  }
+  const withClosure = `${withManifest}${closure.replace(/[^A-Za-z0-9]+/g, "")}-`;
+  return { key: `${withClosure}${sha}`, restoreKeys: [withClosure, withManifest, base] };
 }
 function move(from, to) {
   fs9.mkdirSync(path14.dirname(to), { recursive: true });
@@ -69776,11 +69778,30 @@ function run(program, args, cwd, quiet = false) {
       if (code === 0) {
         resolve5();
       } else {
-        const how = signal ? `was stopped by ${signal}` : `exited with status ${code}`;
-        reject(new Error(`${[program, ...args].join(" ")} ${how}`));
+        reject(failure(program, args, code, signal));
       }
     });
   });
+}
+function output(program, args, cwd) {
+  return new Promise((resolve5, reject) => {
+    const child2 = (0, import_node_child_process.spawn)(program, args, { cwd, stdio: ["ignore", "pipe", "inherit"] });
+    const chunks = [];
+    child2.stdout.on("data", (chunk) => chunks.push(chunk));
+    child2.on("error", reject);
+    child2.on("close", (code, signal) => {
+      if (code === 0) {
+        resolve5(Buffer.concat(chunks).toString("utf8"));
+      } else {
+        process.stdout.write(Buffer.concat(chunks));
+        reject(failure(program, args, code, signal));
+      }
+    });
+  });
+}
+function failure(program, args, code, signal) {
+  const how = signal ? `was stopped by ${signal}` : `exited with status ${code}`;
+  return new Error(`${[program, ...args].join(" ")} ${how}`);
 }
 
 // src/zan.ts
@@ -70224,7 +70245,7 @@ function _getGlobal(key, defaultValue) {
 }
 
 // src/zan.ts
-var DEFAULT_VERSION = "0.0.8";
+var DEFAULT_VERSION = "0.0.9";
 var REPO = "tamnd/zan";
 var PROXIES = ["zanx", "lean", "lake", "leanc", "leanmake", "leanchecker", "lean-beam", "lean-beam-mcp"];
 var EXE = process.platform === "win32" ? ".exe" : "";
@@ -70250,7 +70271,7 @@ async function resolveVersion(input, token) {
   }
   version3 = version3.replace(/^v/, "");
   if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version3)) {
-    throw new Error(`"${input}" is not a zan version. Give a version such as 0.0.8, or latest`);
+    throw new Error(`"${input}" is not a zan version. Give a version such as 0.0.9, or latest`);
   }
   return version3;
 }
@@ -70348,12 +70369,6 @@ async function setup() {
     "setup-zan",
     crypto6.createHash("sha256").update(project).digest("hex").slice(0, 12)
   );
-  const { key, restoreKeys } = cacheKeys(project, toolchain, getInput("cache-key-suffix"));
-  let hit = "none";
-  if (mode !== "false") {
-    hit = await group("Restore the build", () => restore(stage, key, restoreKeys, project));
-  }
-  setOutput("cache-hit", hit);
   await group(`Install ${toolchain} and get the packages`, async () => {
     const [install, fetch2] = await Promise.allSettled([
       run(zan, ["toolchain", "install", toolchain], project),
@@ -70365,11 +70380,21 @@ async function setup() {
       }
     }
   });
-  const mathlib = wantMathlib(getInput("mathlib-cache"), project);
+  const want = mathlibCache(getInput("mathlib-cache"), project);
+  const mathlib = want !== "none";
   setOutput("mathlib", String(mathlib));
-  if (mathlib) {
+  let closure;
+  if (want === "all") {
     await group("Get the Mathlib cache", () => run(zan, ["cache", "get"], project));
+  } else if (want === "needed") {
+    closure = await group("Get the Mathlib modules that the project imports", () => getNeeded(zan, project));
   }
+  const { key, restoreKeys } = cacheKeys(project, toolchain, getInput("cache-key-suffix"), closure);
+  let hit = "none";
+  if (mode !== "false") {
+    hit = await group("Restore the build", () => restore(stage, key, restoreKeys, project));
+  }
+  setOutput("cache-hit", hit);
   await placePackages(stage, project, lake);
   saveState("project", project);
   saveState("stage", stage);
@@ -70405,15 +70430,59 @@ function fromFork() {
     return false;
   }
 }
-function wantMathlib(input, project) {
+function mathlibCache(input, project) {
   const value = input.trim().toLowerCase() || "auto";
-  if (value === "auto") {
-    return usesMathlib(project);
+  switch (value) {
+    case "auto":
+      return usesMathlib(project) ? "all" : "none";
+    case "needed":
+      return usesMathlib(project) ? "needed" : "none";
+    case "true":
+      return "all";
+    case "false":
+      return "none";
+    default:
+      throw new Error(`mathlib-cache must be auto, needed, true or false, not "${input}"`);
   }
-  if (value !== "true" && value !== "false") {
-    throw new Error(`mathlib-cache must be auto, true or false, not "${input}"`);
+}
+async function getNeeded(zan, project) {
+  const text = await output(zan, ["--json", "cache", "get", "--needed"], project);
+  const got = neededResult(text);
+  for (const line of got.log) {
+    info(line);
   }
-  return value === "true";
+  return got.closure;
+}
+function neededResult(text) {
+  const log2 = [];
+  let closure = "none";
+  for (const line of text.split("\n")) {
+    if (line.trim() === "") {
+      continue;
+    }
+    let event;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      log2.push(line);
+      continue;
+    }
+    if (event.type !== "cache.got") {
+      const message2 = typeof event.message === "string" ? event.message : line;
+      log2.push(event.type === "warning" || event.type === "error" ? `${event.type}: ${message2}` : message2);
+      continue;
+    }
+    if (event.needed === false) {
+      closure = "all";
+      log2.push(`Got all ${String(event.modules)} Mathlib modules`);
+    } else if (typeof event.closure === "string" && /^[0-9a-f]{1,64}$/.test(event.closure)) {
+      closure = event.closure;
+      log2.push(`Got ${String(event.modules)} of ${String(event.all)} Mathlib modules (closure ${closure})`);
+    } else {
+      log2.push("No file of the project imports a module of the Mathlib cache, so zan got nothing");
+    }
+  }
+  return { closure, log: log2 };
 }
 async function fetchPackages(project) {
   const manifest = readManifest(project);

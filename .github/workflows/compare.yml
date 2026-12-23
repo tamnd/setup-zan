@@ -1,7 +1,8 @@
 name: Compare
 
-# Build the Mathlib sample with setup-zan or with lean-action, on the same
-# runner type, to compare the time of the job and the size of the cache.
+# Build the Mathlib sample with setup-zan v1.2.0 and zan 0.0.10 (the default,
+# or all of the Mathlib cache) or with lean-action, on the same runner type,
+# to compare the time of the job and the size of the cache. Temporary.
 
 on:
   workflow_dispatch:
@@ -9,7 +10,13 @@ on:
       tool:
         description: The action to use
         type: choice
-        options: [setup-zan, lean-action]
+        options: [setup-zan, setup-zan-all, lean-action]
+      label:
+        description: A name for the run
+        required: false
+        default: ""
+
+run-name: ${{ inputs.tool }} ${{ inputs.label }}
 
 permissions:
   contents: read
@@ -22,11 +29,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: The runner
+        run: |
+          echo "RUNNER ${ImageOS:-?} ${ImageVersion:-?}, $(nproc) cores, $(lscpu | sed -n 's/^Model name: *//p'), $(free -g | awk '/Mem:/{print $2}') GB RAM"
+          echo "LEAN $(cat test/mathlib/lean-toolchain)"
       - if: inputs.tool == 'setup-zan'
-        uses: ./
+        uses: tamnd/setup-zan@109d7797ef0da8b72a27ca7504f79cd29bc853a1 # v1.2.0
         with:
+          version: 0.0.10
           working-directory: test/mathlib
-      - if: inputs.tool == 'setup-zan'
+          cache-key-suffix: default
+      - if: inputs.tool == 'setup-zan-all'
+        uses: tamnd/setup-zan@109d7797ef0da8b72a27ca7504f79cd29bc853a1 # v1.2.0
+        with:
+          version: 0.0.10
+          working-directory: test/mathlib
+          mathlib-cache: all
+          cache-key-suffix: all
+      - if: inputs.tool != 'lean-action'
         name: lake build
         working-directory: test/mathlib
         run: lake build
@@ -37,3 +57,11 @@ jobs:
           build: "true"
           test: "false"
           lint: "false"
+      - name: What is in .lake
+        working-directory: test/mathlib
+        run: |
+          echo "LAKE-SIZE $(du -sm .lake | cut -f1) MiB"
+          for d in .lake/build .lake/packages/*/.lake/build; do
+            [ -d "$d" ] && echo "LAKE-PART $(du -sm "$d" | cut -f1) MiB $d"
+          done
+          true

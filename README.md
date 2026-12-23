@@ -34,7 +34,7 @@ The cache holds only what you cannot download again: the build of your project a
 
 | Input | Default | What it does |
 |---|---|---|
-| `version` | the zan release of this version of the action | The zan version, for example `0.0.8`, or `latest`. |
+| `version` | the zan release of this version of the action | The zan version, for example `0.0.9`, or `latest`. |
 | `working-directory` | `.` | The directory of your Lean project. |
 | `toolchain` | from `lean-toolchain` | A toolchain for this job, for example `leanprover/lean4:v4.37.1`. |
 | `mathlib-cache` | `auto` | Get the Mathlib cache. `auto` gets it when the project depends on Mathlib. `needed` gets only the Mathlib modules that the project imports (see below). `true` or `false` turns it on or off. |
@@ -44,7 +44,7 @@ The cache holds only what you cannot download again: the build of your project a
 
 ### Only the Mathlib modules that the project imports
 
-With `mathlib-cache: needed`, the action runs `zan cache get --needed`. zan reads the imports of the `.lean` files of your project and of its packages that the Mathlib cache does not build, and gets only those Mathlib modules and their imports. For a project that imports `Mathlib.Data.Real.Basic`, that is 835 of 9,211 modules. This needs a zan release that has `zan cache get --needed`.
+With `mathlib-cache: needed`, the action runs `zan cache get --needed`. zan reads the imports of the `.lean` files of your project and of its packages that the Mathlib cache does not build, and gets only those Mathlib modules and their imports. For a project that imports `Mathlib.Data.Real.Basic`, that is 835 of 9,211 modules. This needs zan 0.0.9 or later.
 
 If a file imports a Mathlib module in a way that zan cannot see, `lake build` builds that part of Mathlib from source. A needed get has its own cache keys, with a digest of the modules that zan got.
 

@@ -58,7 +58,7 @@ jobs:
           MATHLIB: ${{ steps.zan.outputs.mathlib }}
         run: |
           echo "zan $VERSION, $TOOLCHAIN, cache $HIT, mathlib $MATHLIB"
-          test "$VERSION" = 0.0.8
+          test "$VERSION" = 0.0.9
           test "$TOOLCHAIN" = leanprover/lean4:v4.37.1
           test "$HIT" = none
           test "$MATHLIB" = false
@@ -136,6 +136,59 @@ jobs:
         id: zan
         with:
           working-directory: test/mathlib
+          cache-key-suffix: ${{ github.run_id }}-${{ github.run_attempt }}
+      - name: The cache of the first run is restored
+        env:
+          HIT: ${{ steps.zan.outputs.cache-hit }}
+        run: test "$HIT" = exact
+      - name: lake build has nothing to build
+        working-directory: test/mathlib
+        run: lake build --no-build
+
+  needed:
+    name: Mathlib needed, first run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/mathlib
+          mathlib-cache: needed
+          cache-key-suffix: ${{ github.run_id }}-${{ github.run_attempt }}
+      - name: The action got the Mathlib modules
+        env:
+          MATHLIB: ${{ steps.zan.outputs.mathlib }}
+          HIT: ${{ steps.zan.outputs.cache-hit }}
+        run: |
+          test "$MATHLIB" = true
+          test "$HIT" = none
+      - name: lake build builds only the project
+        working-directory: test/mathlib
+        run: |
+          set -o pipefail
+          lake build 2>&1 | tee build.log
+          if grep 'Built ' build.log | grep -v 'Built Sample'; then
+            echo "lake build built a module outside the project"
+            exit 1
+          fi
+          git diff --exit-code lake-manifest.json
+
+  needed-again:
+    name: Mathlib needed, second run
+    needs: needed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: zan
+        with:
+          working-directory: test/mathlib
+          mathlib-cache: needed
           cache-key-suffix: ${{ github.run_id }}-${{ github.run_attempt }}
       - name: The cache of the first run is restored
         env:

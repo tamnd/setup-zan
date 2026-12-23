@@ -6,7 +6,7 @@ import * as path from "node:path";
 import * as cache from "@actions/cache";
 import * as core from "@actions/core";
 import { check, isRealDir, LIST, List, merge, parseList, digest, walk } from "./build";
-import { gitPackages, isPackageName, mathlibPackages, packageDirs, readManifest } from "./manifest";
+import { gitPackages, isPackageName, packageDirs, readManifest } from "./manifest";
 import { needsAll, projectFiles } from "./needed";
 import { cacheKeys, Keys, mib, readToolchain, stageDir, usesMathlib } from "./project";
 import { output, run } from "./run";
@@ -76,9 +76,6 @@ export async function setup(): Promise<void> {
   }
 
   const keys = cacheKeys(project, toolchain, core.getInput("cache-key-suffix"), closure);
-  if (mathlib && mode === "true") {
-    noteDownloaded(stage, project, workspace);
-  }
   let hit = "none";
   if (mode !== "false") {
     const found = await core.group("Restore the build", () => restore(stage, keys, project));
@@ -97,29 +94,6 @@ export async function setup(): Promise<void> {
   core.saveState("key", keys.key);
   core.saveState("mode", mode);
   core.saveState("mathlib", String(mathlib));
-}
-
-/** The file that keeps the build files that the Mathlib cache gave. */
-export function downloadedFile(stage: string): string {
-  return `${stage}-downloaded.json`;
-}
-
-/**
- * Write down the build files that `zan cache get` gave for packages that
- * are at another commit than Mathlib uses. The post step does not save them.
- */
-function noteDownloaded(stage: string, project: string, workspace: string): void {
-  const dirs = packageDirs(project, workspace);
-  const skip = mathlibPackages(dirs);
-  const all: Record<string, [string, number, number][]> = {};
-  for (const [name, { root, rev }] of dirs) {
-    const dir = path.join(root, ".lake", "build");
-    if (rev && !skip.has(name) && isRealDir(dir)) {
-      all[name] = walk(dir).files.map((file) => [file.path, file.size, file.mtime]);
-    }
-  }
-  fs.mkdirSync(path.dirname(stage), { recursive: true });
-  fs.writeFileSync(downloadedFile(stage), JSON.stringify(all));
 }
 
 /**

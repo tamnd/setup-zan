@@ -381,11 +381,13 @@ jobs:
       - name: The keys
         id: key
         run: |
-          node test/key.ts test/parts parts-${{ github.run_id }}-${{ github.run_attempt }} parts >> "$GITHUB_OUTPUT"
           key() { node test/key.ts test/parts "$1-${{ github.run_id }}-${{ github.run_attempt }}" parts | sed -n "s/^key=/$1=/p"; }
-          GITHUB_SHA=0000000 key older >> "$GITHUB_OUTPUT"
-          key nolist >> "$GITHUB_OUTPUT"
-          key damaged >> "$GITHUB_OUTPUT"
+          {
+            node test/key.ts test/parts parts-${{ github.run_id }}-${{ github.run_attempt }} parts
+            GITHUB_SHA=0000000 key older
+            key nolist
+            key damaged
+          } >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -667,8 +669,9 @@ jobs:
           test ! -e .lake/build
           lake build
 
-  # This project uses another commit of Batteries than Mathlib does, so the
-  # Mathlib cache does not have all of the build of Batteries.
+  # This project uses another commit of Batteries than Mathlib does. zan and
+  # Mathlib refuse to get the Mathlib cache for it, so Lake builds Batteries,
+  # and the action stores that build.
   other:
     name: Another commit of a package of Mathlib, first run
     runs-on: ubuntu-latest
@@ -680,6 +683,7 @@ jobs:
         id: zan
         with:
           working-directory: test/other
+          mathlib-cache: "false"
           cache-key-suffix: other-${{ github.run_id }}-${{ github.run_attempt }}
       - name: The cache hit is none
         env:
@@ -703,6 +707,7 @@ jobs:
         id: zan
         with:
           working-directory: test/other
+          mathlib-cache: "false"
           cache-key-suffix: other-${{ github.run_id }}-${{ github.run_attempt }}
           cache: read-only
       - name: The cache hit is exact
@@ -711,4 +716,6 @@ jobs:
         run: test "$HIT" = exact
       - name: lake build has nothing to build
         working-directory: test/other
-        run: lake build --no-build
+        run: |
+          test -d .lake/packages/batteries/.lake/build
+          lake build --no-build

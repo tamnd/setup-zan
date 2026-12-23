@@ -37,6 +37,8 @@ The action stores the build that Lake made on the runner, and nothing that you c
 
 It never stores the files of Mathlib. They come from the Mathlib cache in each job, and the toolchain comes from its release. The action also does not store a package at the commit that Mathlib uses, because the Mathlib cache has it. So the cache stays small. With `mathlib-cache: false`, the action has no other source for Mathlib, so it does store the modules of Mathlib that Lake built.
 
+If your project has another commit of a package than Mathlib uses, for example of Batteries, `zan cache get` stops with an error, as `lake exe cache get` does. Use the commit of Mathlib, or set `mathlib-cache: false`.
+
 **The list of files.** Each cache has a list of its files with their SHA-256. At the next restore, the action checks each file. If a file of a package is missing or differs, the action does not use the build of that package, writes a warning, and Lake builds it again. A cache with no list is not used.
 
 **When it saves.** The action saves at the end of the job, also when a step failed, so the next run does not build the good modules again. It saves nothing when:

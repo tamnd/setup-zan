@@ -8,7 +8,6 @@ import * as core from "@actions/core";
 import { digest, File, hashAll, isRealDir, LIST, List, listText, moveFile, unfinished, unit, walk } from "./build";
 import { mathlibPackages, packageDirs } from "./manifest";
 import { mib, move } from "./project";
-import { downloadedFile } from "./setup";
 
 /** A build to save. */
 interface Build {
@@ -39,7 +38,7 @@ export async function save(): Promise<void> {
   }
 
   const start = performance.now();
-  const builds = findBuilds(project, workspace, core.getState("mathlib") === "true", readDownloaded(stage));
+  const builds = findBuilds(project, workspace, core.getState("mathlib") === "true");
   const list: List = new Map();
   let bytes = 0;
   for (const build of builds) {
@@ -94,20 +93,11 @@ export async function save(): Promise<void> {
   }
 }
 
-/** The files that the Mathlib cache gave to each package, with size and time. */
-type Downloaded = Record<string, [string, number, number][]>;
-
-function readDownloaded(stage: string): Downloaded {
-  const file = downloadedFile(stage);
-  return fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, "utf8")) as Downloaded) : {};
-}
-
 /**
  * The builds of the project and of its packages, without the packages that
- * the Mathlib cache has, without the files that it gave, and without
- * modules that Lake did not finish.
+ * the Mathlib cache has, and without modules that Lake did not finish.
  */
-export function findBuilds(project: string, workspace: string, mathlib: boolean, downloaded: Downloaded): Build[] {
+export function findBuilds(project: string, workspace: string, mathlib: boolean): Build[] {
   const dirs = packageDirs(project, workspace);
   const skip = mathlib ? mathlibPackages(dirs) : new Set<string>();
   const roots: [string, string][] = [["build", project]];
@@ -123,13 +113,11 @@ export function findBuilds(project: string, workspace: string, mathlib: boolean,
       continue;
     }
     const all = walk(dir);
-    const got = new Map((downloaded[name.slice("packages/".length)] ?? []).map(([file, size, mtime]) => [file, `${size} ${mtime}`]));
-    const mine = all.files.filter((file) => name === "build" || got.get(file.path) !== `${file.size} ${file.mtime}`);
-    const bad = unfinished(mine);
+    const bad = unfinished(all.files);
     if (bad.size > 0) {
       core.info(`Lake was stopped while it built ${[...bad].slice(0, 5).join(", ")}${bad.size > 5 ? " and others" : ""}, so the action does not save them`);
     }
-    const files = mine.filter((file) => !bad.has(unit(file.path)));
+    const files = all.files.filter((file) => !bad.has(unit(file.path)));
     if (files.length > 0) {
       builds.push({ name, dir, files, whole: files.length === all.files.length && all.others.length === 0 });
     }

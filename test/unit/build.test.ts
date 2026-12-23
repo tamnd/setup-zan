@@ -228,17 +228,16 @@ test("the action saves the project, other commits and path packages, and no Math
   for (const name of ["mathlib", "same", "other", "mine"]) {
     add(path.join(app, ".lake/packages", name, ".lake/build"), { "a.olean": "", "b.olean": "" });
   }
-  const got = walk(path.join(app, ".lake/packages/other/.lake/build")).files.find((f) => f.path === "a.olean")!;
-  const builds = findBuilds(app, work, true, { other: [["a.olean", got.size, got.mtime]] });
+  const builds = findBuilds(app, work, true);
   assert.deepEqual(
     builds.map((b) => [b.name, b.whole, b.files.map((f) => f.path).sort()]),
     [
       ["build", true, ["lib/lean/App.olean"]],
-      ["packages/other", false, ["b.olean"]],
+      ["packages/other", true, ["a.olean", "b.olean"]],
       ["packages/mine", true, ["a.olean", "b.olean"]],
       ["packages/near", true, ["lib/lean/Near.olean"]],
     ],
   );
-  assert.equal(findBuilds(app, work, false, {}).length, 6);
+  assert.equal(findBuilds(app, work, false).length, 6);
   fs.rmSync(work, { recursive: true });
 });

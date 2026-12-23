@@ -70719,9 +70719,6 @@ async function setup() {
     await group("Get the Mathlib cache", () => run(zan, ["cache", "get"], project));
   }
   const keys = cacheKeys(project, toolchain, getInput("cache-key-suffix"), closure);
-  if (mathlib && mode === "true") {
-    noteDownloaded(stage, project, workspace);
-  }
   let hit = "none";
   if (mode !== "false") {
     const found = await group("Restore the build", () => restore(stage, keys, project));
@@ -70739,22 +70736,6 @@ async function setup() {
   saveState("key", keys.key);
   saveState("mode", mode);
   saveState("mathlib", String(mathlib));
-}
-function downloadedFile(stage) {
-  return `${stage}-downloaded.json`;
-}
-function noteDownloaded(stage, project, workspace) {
-  const dirs = packageDirs(project, workspace);
-  const skip = mathlibPackages(dirs);
-  const all = {};
-  for (const [name, { root, rev }] of dirs) {
-    const dir = path19.join(root, ".lake", "build");
-    if (rev && !skip.has(name) && isRealDir(dir)) {
-      all[name] = walk(dir).files.map((file) => [file.path, file.size, file.mtime]);
-    }
-  }
-  fs14.mkdirSync(path19.dirname(stage), { recursive: true });
-  fs14.writeFileSync(downloadedFile(stage), JSON.stringify(all));
 }
 function noSync(env) {
   return env.RUNNER_ENVIRONMENT === "github-hosted" && env.ZAN_NO_SYNC === void 0;
@@ -71045,7 +71026,7 @@ async function save() {
     return;
   }
   const start = performance.now();
-  const builds = findBuilds(project, workspace, getState("mathlib") === "true", readDownloaded(stage));
+  const builds = findBuilds(project, workspace, getState("mathlib") === "true");
   const list = /* @__PURE__ */ new Map();
   let bytes = 0;
   for (const build of builds) {
@@ -71097,11 +71078,7 @@ async function save() {
     fs15.rmSync(stage, { recursive: true, force: true });
   }
 }
-function readDownloaded(stage) {
-  const file = downloadedFile(stage);
-  return fs15.existsSync(file) ? JSON.parse(fs15.readFileSync(file, "utf8")) : {};
-}
-function findBuilds(project, workspace, mathlib, downloaded) {
+function findBuilds(project, workspace, mathlib) {
   const dirs = packageDirs(project, workspace);
   const skip = mathlib ? mathlibPackages(dirs) : /* @__PURE__ */ new Set();
   const roots = [["build", project]];
@@ -71117,13 +71094,11 @@ function findBuilds(project, workspace, mathlib, downloaded) {
       continue;
     }
     const all = walk(dir);
-    const got = new Map((downloaded[name.slice("packages/".length)] ?? []).map(([file, size, mtime]) => [file, `${size} ${mtime}`]));
-    const mine = all.files.filter((file) => name === "build" || got.get(file.path) !== `${file.size} ${file.mtime}`);
-    const bad = unfinished(mine);
+    const bad = unfinished(all.files);
     if (bad.size > 0) {
       info(`Lake was stopped while it built ${[...bad].slice(0, 5).join(", ")}${bad.size > 5 ? " and others" : ""}, so the action does not save them`);
     }
-    const files = mine.filter((file) => !bad.has(unit(file.path)));
+    const files = all.files.filter((file) => !bad.has(unit(file.path)));
     if (files.length > 0) {
       builds.push({ name, dir, files, whole: files.length === all.files.length && all.others.length === 0 });
     }

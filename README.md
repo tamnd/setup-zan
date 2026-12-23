@@ -70,11 +70,13 @@ The keys start with `setup-zan-v3`. Versions up to v1.2.0 used other keys, so th
 
 ### Only the Mathlib modules that the project imports
 
-By default the action gets only the Mathlib modules that your project imports, not all of the Mathlib cache. lean-action gets all of it. The action runs `zan cache get --needed`. zan reads the imports of each `.lean` file in the project directory, and of the packages that the Mathlib cache does not build. These files include the libraries, the tests, the test and lint drivers, the executables and the scripts. zan then gets those Mathlib modules and their imports. For a project that imports `Mathlib.Data.Real.Basic`, that is 835 of 9,211 modules. The log tells how many modules the action got of how many, for example:
+By default the action gets only the Mathlib modules that your project imports, not all of the Mathlib cache. lean-action gets all of it. The action runs `zan cache get --needed`. zan reads the imports of each `.lean` file in the project directory, and of the packages that the Mathlib cache does not build. These files include the libraries, the tests, the test and lint drivers, the executables and the scripts. zan then gets those Mathlib modules and their imports. For a project that imports `Mathlib.Data.Real.Basic`, that is 835 of 9,211 modules. The log tells how many modules the action got, for example:
 
 ```
-Got 2131 of 9211 Mathlib modules, the ones that the project imports (closure 43689c4f940f12c2). To get all of them, set mathlib-cache: all
+Got the 2131 Mathlib modules that the project imports (closure 43689c4f940f12c2). To get all of them, set mathlib-cache: all
 ```
+
+zan up to 0.0.10 also tells the number of all modules, so there the line starts with `Got 2131 of 9211 Mathlib modules`.
 
 The action gets all of the Mathlib cache, and the log names the first file that causes it, when:
 
@@ -83,7 +85,7 @@ The action gets all of the Mathlib cache, and the log names the first file that 
 - zan cannot read the imports of a file, or cannot get the modules,
 - the zan version is older than 0.0.9.
 
-If a later step imports a Mathlib module that no file of the project imports, Lake builds that module and its missing imports from source. This can occur when a step makes a file during the job, or when a program loads modules while it runs. Then set `mathlib-cache: all`. A get of only some modules has its own cache keys, with a digest of the modules that zan got.
+If a later step imports a Mathlib module that no file of the project imports, Lake builds that module and its missing imports from source. This can occur when a step makes a file during the job, or when a program loads modules while it runs. Then set `mathlib-cache: all`. A get of only the modules that the project imports has its own cache keys, with a digest of the modules that zan got.
 
 ## Outputs
 

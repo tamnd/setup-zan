@@ -1,0 +1,81 @@
+name: Syscalls of the unpack
+
+# Count the system calls of an unpack of all of the Mathlib cache, and trace
+# one small unpack in full, to see which calls the 25 s of system time go to.
+
+on:
+  push:
+    branches: [disk-probe]
+
+permissions:
+  contents: read
+
+jobs:
+  trace:
+    name: strace of zan cache get
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        with:
+          working-directory: test/mathlib
+          mathlib-cache: "true"
+          cache: "false"
+      - name: Install strace and perf
+        run: |
+          sudo apt-get install -y -q strace linux-tools-common "linux-tools-$(uname -r)" > /dev/null 2>&1 || sudo apt-get install -y -q strace > /dev/null
+          strace -V | head -1
+          command -v perf || true
+      - name: Count the calls of a full unpack
+        working-directory: test/mathlib
+        run: |
+          set -euo pipefail
+          rm -rf .lake/packages/*/.lake/build
+          sync
+          TIMEFORMAT='real %R user %U sys %S'
+          time zan cache get > /dev/null 2>&1
+          rm -rf .lake/packages/*/.lake/build
+          sync
+          time strace -f -c -S calls -o "$RUNNER_TEMP/count.txt" zan cache get > /dev/null 2>&1
+          cat "$RUNNER_TEMP/count.txt"
+          find .lake/packages/*/.lake/build -type f | wc -l
+          find .lake/packages/*/.lake/build -type d | wc -l
+          find .lake/packages/*/.lake/build -type f | sed 's/.*\.//' | sort | uniq -c | sort -rn | head
+      - name: Time in the kernel by call
+        working-directory: test/mathlib
+        run: |
+          set -euo pipefail
+          rm -rf .lake/packages/*/.lake/build
+          sync
+          strace -f -w -c -S time -o "$RUNNER_TEMP/time.txt" zan cache get > /dev/null 2>&1
+          cat "$RUNNER_TEMP/time.txt"
+      - name: Kernel profile of a full unpack
+        working-directory: test/mathlib
+        run: |
+          rm -rf .lake/packages/*/.lake/build
+          sync
+          if command -v perf > /dev/null && sudo perf record -a -g -o "$RUNNER_TEMP/perf.data" -- sudo -u "$USER" env "PATH=$PATH" ZAN_NO_SYNC=1 ZAN_NO_PROGRESS=1 zan cache get > /dev/null 2>&1; then
+            sudo perf report -i "$RUNNER_TEMP/perf.data" --no-children --sort sym --stdio 2> /dev/null | grep -v '^#' | grep -v '^$' | head -60
+          else
+            echo "perf is not there"
+          fi
+      - name: Full trace of a small unpack
+        working-directory: test/mathlib
+        run: |
+          set -euo pipefail
+          rm -rf .lake/packages/*/.lake/build
+          sync
+          strace -f -tt -T -y -o "$RUNNER_TEMP/full.txt" zan cache get Mathlib.Order.Basic > "$RUNNER_TEMP/get.log" 2>&1
+          cat "$RUNNER_TEMP/get.log"
+          gzip -9 "$RUNNER_TEMP/full.txt"
+          ls -la "$RUNNER_TEMP/full.txt.gz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: strace
+          path: |
+            ${{ runner.temp }}/full.txt.gz
+            ${{ runner.temp }}/count.txt
+            ${{ runner.temp }}/time.txt
+          retention-days: 7

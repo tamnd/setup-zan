@@ -45,8 +45,13 @@ export function mathlibPackages(project: string): Set<string> {
 /**
  * The cache key and the keys to try when it is missing. `closure` is the
  * digest of the Mathlib modules that `zan cache get --needed` got, or
- * `undefined` when the action got all of the Mathlib cache or none. A
- * needed get has its own keys, with the closure after the manifest.
+ * `undefined` when the action got all of the Mathlib cache or none.
+ *
+ * Each field ends with `-`, and no field contains `-` itself: the mode is
+ * `all` or `needed`, the suffix and the paths are hashes of a fixed length,
+ * and `-` in the toolchain becomes `_`. So a restore key of one mode,
+ * suffix or toolchain is never a prefix of a key of another one. A needed
+ * get also has the closure after the manifest.
  */
 export function cacheKeys(
   project: string,
@@ -59,10 +64,9 @@ export function cacheKeys(
   const lock = fs.existsSync(manifest) ? short(fs.readFileSync(manifest, "utf8")) : "none";
   const workspace = process.env.GITHUB_WORKSPACE ?? process.cwd();
   const where = short(path.relative(workspace, project).split(path.sep).join("/"));
-  const name = toolchain.replace(/[^A-Za-z0-9._-]+/g, "-");
-  const extra = suffix.trim() === "" ? "" : `${suffix.trim()}-`;
-  const needed = closure === undefined ? "" : "needed-";
-  const base = `setup-zan-v1-${process.platform}-${process.arch}-${where}-${name}-${extra}${needed}`;
+  const mode = closure === undefined ? "all" : "needed";
+  const name = toolchain.replace(/[^A-Za-z0-9.]+/g, "_");
+  const base = `setup-zan-v2-${process.platform}-${process.arch}-${where}-${mode}-${short(suffix.trim())}-${name}-`;
   const withManifest = `${base}${lock}-`;
   const sha = process.env.GITHUB_SHA ?? "local";
   if (closure === undefined) {

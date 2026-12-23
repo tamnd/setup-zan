@@ -57,3 +57,34 @@ test("a needed get has its own cache keys with the closure", () => {
     assert.ok(!all.key.startsWith(k));
   }
 });
+
+test("no restore key of one mode and suffix is a prefix of a key of another", () => {
+  const toolchain = "leanprover/lean4:v4.37.1";
+  const all: { name: string; keys: { key: string; restoreKeys: string[] } }[] = [];
+  for (const closure of [undefined, "00ab12cd34ef5678"]) {
+    for (const suffix of ["", "a", "a-b", "needed"]) {
+      all.push({ name: `${closure ?? "all"} "${suffix}"`, keys: cacheKeys("/w/p", toolchain, suffix, closure) });
+    }
+  }
+  for (const one of all) {
+    for (const k of one.keys.restoreKeys) {
+      assert.ok(one.keys.key.startsWith(k), `${one.name}: ${k}`);
+    }
+    for (const other of all) {
+      if (other === one) {
+        continue;
+      }
+      for (const k of one.keys.restoreKeys) {
+        assert.ok(!other.keys.key.startsWith(k), `${one.name} restores ${other.name}: ${k}`);
+      }
+    }
+  }
+});
+
+test("the keys of a toolchain do not restore the keys of a longer name", () => {
+  const release = cacheKeys("/w/p", "leanprover/lean4:v4.38.0", "");
+  const rc = cacheKeys("/w/p", "leanprover/lean4:v4.38.0-rc1", "");
+  for (const k of release.restoreKeys) {
+    assert.ok(!rc.key.startsWith(k), k);
+  }
+});

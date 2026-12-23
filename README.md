@@ -30,6 +30,8 @@ On a GitHub-hosted runner, also in a `container:` job, the action sets `ZAN_NO_S
 
 The cache holds only what you cannot download again: the build of your project and of the packages that have no remote cache. Mathlib comes from the Mathlib cache, and the toolchain from its release, so the cache stays small. The action saves the cache at the end of a job that passed, and only when the cache of this commit was not there yet.
 
+The cache keys start with `setup-zan-v2`. The mode (`all` or `needed`) and the `cache-key-suffix` have their own parts of the key, so a job never restores the cache of a job with another mode or suffix. Versions up to v1.0.1 used `setup-zan-v1` keys. The first run after an update from them has no cache.
+
 ## Inputs
 
 | Input | Default | What it does |

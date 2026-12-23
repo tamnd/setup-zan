@@ -69732,10 +69732,9 @@ function cacheKeys(project, toolchain, suffix, closure) {
   const lock = fs9.existsSync(manifest) ? short(fs9.readFileSync(manifest, "utf8")) : "none";
   const workspace = process.env.GITHUB_WORKSPACE ?? process.cwd();
   const where2 = short(path14.relative(workspace, project).split(path14.sep).join("/"));
-  const name = toolchain.replace(/[^A-Za-z0-9._-]+/g, "-");
-  const extra = suffix.trim() === "" ? "" : `${suffix.trim()}-`;
-  const needed = closure === void 0 ? "" : "needed-";
-  const base = `setup-zan-v1-${process.platform}-${process.arch}-${where2}-${name}-${extra}${needed}`;
+  const mode = closure === void 0 ? "all" : "needed";
+  const name = toolchain.replace(/[^A-Za-z0-9.]+/g, "_");
+  const base = `setup-zan-v2-${process.platform}-${process.arch}-${where2}-${mode}-${short(suffix.trim())}-${name}-`;
   const withManifest = `${base}${lock}-`;
   const sha = process.env.GITHUB_SHA ?? "local";
   if (closure === void 0) {

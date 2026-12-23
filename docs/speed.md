@@ -2,6 +2,8 @@
 
 The [README](../README.md#speed) gives the median times. This page tells how we got them and links each run.
 
+The runs used setup-zan v1.1.0. Since v1.2.0, the default of setup-zan gets only the Mathlib modules that the project imports, as `mathlib-cache: needed` did in these runs. In the tables, "setup-zan, `needed`" is the default of v1.2.0, and "setup-zan" is `mathlib-cache: all`. lean-action gets all of the Mathlib cache. If a later step imports a Mathlib module that the project does not import, Lake builds it from source.
+
 ## The method
 
 - The project is the Mathlib sample in [`test/mathlib`](../test/mathlib), with Lean v4.37.1.
@@ -18,6 +20,7 @@ The [README](../README.md#speed) gives the median times. This page tells how we 
 
 ## What each tool built and saved
 
+- With `needed`, setup-zan got 2,131 of 9,211 Mathlib modules. The other two got all of them.
 - On a cold run, all three built the 9 jobs of the sample. lean-action also built the tool that gets the Mathlib cache (21 jobs in `lake exe cache get`).
 - On warm runs and on new commits, no tool built anything.
 - The setup-zan cache holds the build of the project, 7.4 MiB. It does not hold the toolchain or the Mathlib files, which setup-zan downloads again.

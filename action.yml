@@ -19,7 +19,7 @@ inputs:
     required: false
     default: ""
   mathlib-cache:
-    description: Get the Mathlib cache with `zan cache get`. `auto` gets it when the project depends on Mathlib. `needed` gets only the Mathlib modules that the project imports, with `zan cache get --needed`, when the project depends on Mathlib. `true` or `false` turns it on or off.
+    description: Get the Mathlib cache. `auto` gets only the Mathlib modules that the project imports, with `zan cache get --needed`, when the project depends on Mathlib. It gets all of the cache when a file imports `Mathlib` or when zan cannot find the modules. `needed` is the same as `auto`. `all` gets all of the cache with `zan cache get`. `false` gets nothing. `true` is an old name of `all`.
     required: false
     default: auto
   cache:

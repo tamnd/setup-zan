@@ -103,7 +103,7 @@ jobs:
           lake build --no-build
 
   mathlib:
-    name: Mathlib, first run
+    name: Mathlib all, first run
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -113,6 +113,7 @@ jobs:
         id: zan
         with:
           working-directory: test/mathlib
+          mathlib-cache: all
           cache-key-suffix: ${{ github.run_id }}-${{ github.run_attempt }}
       - name: The action got the Mathlib cache
         env:
@@ -125,7 +126,7 @@ jobs:
           git diff --exit-code lake-manifest.json
 
   mathlib-again:
-    name: Mathlib, second run
+    name: Mathlib all, second run
     needs: mathlib
     runs-on: ubuntu-latest
     steps:
@@ -136,6 +137,7 @@ jobs:
         id: zan
         with:
           working-directory: test/mathlib
+          mathlib-cache: all
           cache-key-suffix: ${{ github.run_id }}-${{ github.run_attempt }}
       - name: The cache of the first run is restored
         env:
@@ -146,7 +148,7 @@ jobs:
         run: lake build --no-build
 
   needed:
-    name: Mathlib needed, first run
+    name: Mathlib default, first run
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -156,7 +158,6 @@ jobs:
         id: zan
         with:
           working-directory: test/mathlib
-          mathlib-cache: needed
           cache-key-suffix: ${{ github.run_id }}-${{ github.run_attempt }}
       - name: The action got the Mathlib modules
         env:
@@ -177,7 +178,7 @@ jobs:
           git diff --exit-code lake-manifest.json
 
   needed-again:
-    name: Mathlib needed, second run
+    name: Mathlib default, second run
     needs: needed
     runs-on: ubuntu-latest
     steps:
@@ -188,7 +189,6 @@ jobs:
         id: zan
         with:
           working-directory: test/mathlib
-          mathlib-cache: needed
           cache-key-suffix: ${{ github.run_id }}-${{ github.run_attempt }}
       - name: The cache of the first run is restored
         env:
@@ -197,3 +197,56 @@ jobs:
       - name: lake build has nothing to build
         working-directory: test/mathlib
         run: lake build --no-build
+
+  projects:
+    name: Default, ${{ matrix.project }} project (zan ${{ matrix.zan }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # driver: a test driver imports a module that the library does not.
+        # script: a file outside each library imports a module.
+        # whole: the library imports all of Mathlib.
+        project: [driver, script, whole]
+        zan: ["0.0.9", "0.0.10"]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: zan
+        with:
+          version: ${{ matrix.zan }}
+          working-directory: test/${{ matrix.project }}
+          cache-key-suffix: ${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.zan }}
+      - name: The action got the Mathlib modules
+        env:
+          MATHLIB: ${{ steps.zan.outputs.mathlib }}
+          PROJECT: ${{ matrix.project }}
+        working-directory: test/${{ matrix.project }}
+        run: |
+          test "$MATHLIB" = true
+          sources=$(find .lake/packages/mathlib/Mathlib -name '*.lean' | wc -l)
+          oleans=$(find .lake/packages/mathlib/.lake/build/lib/lean/Mathlib -name '*.olean' | wc -l)
+          echo "Mathlib has $sources modules under Mathlib/. The action got $oleans of them."
+          if [ "$PROJECT" = whole ]; then
+            test "$oleans" -ge "$sources"
+          else
+            test "$oleans" -lt "$sources"
+          fi
+      - name: Lake builds no Mathlib module from source
+        env:
+          PROJECT: ${{ matrix.project }}
+        working-directory: test/${{ matrix.project }}
+        run: |
+          set -o pipefail
+          lake build 2>&1 | tee lake.log
+          case "$PROJECT" in
+            driver) lake test 2>&1 | tee -a lake.log ;;
+            script) lake env lean scripts/check.lean 2>&1 | tee -a lake.log ;;
+          esac
+          if grep 'Built ' lake.log | grep -v -E 'Built (Driver|Script|Whole)'; then
+            echo "Lake built a module outside the project"
+            exit 1
+          fi
+          git diff --exit-code lake-manifest.json

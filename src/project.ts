@@ -42,8 +42,18 @@ export function mathlibPackages(project: string): Set<string> {
   return new Set(["mathlib", ...manifestPackages(path.join(mathlib, "lake-manifest.json"))]);
 }
 
-/** The cache key and the keys to try when it is missing. */
-export function cacheKeys(project: string, toolchain: string, suffix: string): { key: string; restoreKeys: string[] } {
+/**
+ * The cache key and the keys to try when it is missing. `closure` is the
+ * digest of the Mathlib modules that `zan cache get --needed` got, or
+ * `undefined` when the action got all of the Mathlib cache or none. A
+ * needed get has its own keys, with the closure after the manifest.
+ */
+export function cacheKeys(
+  project: string,
+  toolchain: string,
+  suffix: string,
+  closure?: string,
+): { key: string; restoreKeys: string[] } {
   const short = (text: string) => crypto.createHash("sha256").update(text).digest("hex").slice(0, 16);
   const manifest = path.join(project, "lake-manifest.json");
   const lock = fs.existsSync(manifest) ? short(fs.readFileSync(manifest, "utf8")) : "none";
@@ -51,12 +61,15 @@ export function cacheKeys(project: string, toolchain: string, suffix: string): {
   const where = short(path.relative(workspace, project).split(path.sep).join("/"));
   const name = toolchain.replace(/[^A-Za-z0-9._-]+/g, "-");
   const extra = suffix.trim() === "" ? "" : `${suffix.trim()}-`;
-  const base = `setup-zan-v1-${process.platform}-${process.arch}-${where}-${name}-${extra}`;
+  const needed = closure === undefined ? "" : "needed-";
+  const base = `setup-zan-v1-${process.platform}-${process.arch}-${where}-${name}-${extra}${needed}`;
   const withManifest = `${base}${lock}-`;
-  return {
-    key: `${withManifest}${process.env.GITHUB_SHA ?? "local"}`,
-    restoreKeys: [withManifest, base],
-  };
+  const sha = process.env.GITHUB_SHA ?? "local";
+  if (closure === undefined) {
+    return { key: `${withManifest}${sha}`, restoreKeys: [withManifest, base] };
+  }
+  const withClosure = `${withManifest}${closure.replace(/[^A-Za-z0-9]+/g, "")}-`;
+  return { key: `${withClosure}${sha}`, restoreKeys: [withClosure, withManifest, base] };
 }
 
 /** Move the directory `from` to `to`, and copy it if a rename is not possible. */

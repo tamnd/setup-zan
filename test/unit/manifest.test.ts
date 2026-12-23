@@ -101,7 +101,7 @@ test("package roots use subDir and skip bad entries", () => {
   });
   const packages = path.join(dir, ".lake", "packages");
   assert.deepEqual(
-    [...packageDirs(dir)],
+    [...packageDirs(dir)].map(([name, { root }]) => [name, root]),
     [
       ["dep", path.join(packages, "dep", "test", "dep")],
       ["plain", path.join(packages, "plain")],

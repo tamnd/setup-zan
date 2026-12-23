@@ -6,7 +6,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
 import { headerImports, needsAll, trackedEntries } from "../../src/needed";
-import { cacheKeys } from "../../src/project";
+import { cacheKeys, Keys } from "../../src/project";
 import { hasNeeded, mathlibCache, neededResult, noSync } from "../../src/setup";
 
 test("ZAN_NO_SYNC is set only on a GitHub-hosted runner", () => {
@@ -166,7 +166,7 @@ test("a needed get has its own cache keys with the closure", () => {
   assert.ok(!all.key.includes("needed"));
   assert.ok(needed.key.includes("-needed-"));
   assert.ok(needed.key.includes("-00ab12cd34ef5678-"));
-  assert.equal(needed.restoreKeys.length, 3);
+  assert.equal(needed.restoreKeys.length, 4);
   for (const k of needed.restoreKeys) {
     assert.ok(needed.key.startsWith(k));
     assert.ok(!all.key.startsWith(k));
@@ -175,7 +175,7 @@ test("a needed get has its own cache keys with the closure", () => {
 
 test("no restore key of one mode and suffix is a prefix of a key of another", () => {
   const toolchain = "leanprover/lean4:v4.37.1";
-  const all: { name: string; keys: { key: string; restoreKeys: string[] } }[] = [];
+  const all: { name: string; keys: Keys }[] = [];
   for (const closure of [undefined, "00ab12cd34ef5678"]) {
     for (const suffix of ["", "a", "a-b", "needed"]) {
       all.push({ name: `${closure ?? "all"} "${suffix}"`, keys: cacheKeys("/w/p", toolchain, suffix, closure) });
@@ -201,5 +201,22 @@ test("the keys of a toolchain do not restore the keys of a longer name", () => {
   const rc = cacheKeys("/w/p", "leanprover/lean4:v4.38.0-rc1", "");
   for (const k of release.restoreKeys) {
     assert.ok(!rc.key.startsWith(k), k);
+  }
+});
+
+test("two jobs of one commit have their own keys and restore each other's", () => {
+  const a = cacheKeys("/w/p", "leanprover/lean4:v4.38.0", "", undefined, "build-a");
+  const b = cacheKeys("/w/p", "leanprover/lean4:v4.38.0", "", undefined, "build b");
+  assert.notEqual(a.key, b.key);
+  assert.equal(a.commit, b.commit);
+  assert.equal(b.key, `${b.commit}build_b`);
+  assert.equal(b.restoreKeys[0], b.commit);
+  assert.ok(a.key.startsWith(b.restoreKeys[0]));
+});
+
+test("the keys of v1.2.0 are not used", () => {
+  const { restoreKeys } = cacheKeys("/w/p", "leanprover/lean4:v4.38.0", "");
+  for (const k of restoreKeys) {
+    assert.ok(k.startsWith("setup-zan-v3-"));
   }
 });

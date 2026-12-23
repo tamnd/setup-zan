@@ -3,6 +3,7 @@
 
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 
 /** The toolchain in `lean-toolchain`, or `undefined` if the file is missing. */
@@ -33,13 +34,18 @@ export function usesMathlib(project: string): boolean {
   return manifestPackages(path.join(project, "lake-manifest.json")).some((n) => n.toLowerCase() === "mathlib");
 }
 
-/**
- * The packages that the Mathlib cache has builds for: Mathlib and the
- * packages in the manifest of Mathlib.
- */
-export function mathlibPackages(project: string): Set<string> {
-  const mathlib = path.join(project, ".lake", "packages", "mathlib");
-  return new Set(["mathlib", ...manifestPackages(path.join(mathlib, "lake-manifest.json"))]);
+/** The directory that holds the cache of `project` during a restore or a save. */
+export function stageDir(project: string): string {
+  const id = crypto.createHash("sha256").update(project).digest("hex").slice(0, 12);
+  return path.join(process.env.RUNNER_TEMP ?? os.tmpdir(), "setup-zan", id);
+}
+
+/** The keys of a cache. */
+export interface Keys {
+  key: string;
+  /** What each key of the same commit starts with, also of another job. */
+  commit: string;
+  restoreKeys: string[];
 }
 
 /**
@@ -47,18 +53,23 @@ export function mathlibPackages(project: string): Set<string> {
  * digest of the Mathlib modules that `zan cache get --needed` got, or
  * `undefined` when the action got all of the Mathlib cache or none.
  *
- * Each field ends with `-`, and no field contains `-` itself: the mode is
- * `all` or `needed`, the suffix and the paths are hashes of a fixed length,
- * and `-` in the toolchain becomes `_`. So a restore key of one mode,
- * suffix or toolchain is never a prefix of a key of another one. A needed
- * get also has the closure after the manifest.
+ * Each field before the job ends with `-`, and no such field contains `-`
+ * itself: the mode is `all` or `needed`, the suffix and the paths are hashes
+ * of a fixed length, and `-` in the toolchain becomes `_`. So a restore key
+ * of one mode, suffix or toolchain is never a prefix of a key of another
+ * one. A needed get also has the closure after the manifest.
+ *
+ * The job is the last field, so two jobs that build different targets of one
+ * commit both save. A job first tries a cache of the same commit from any
+ * job, and then the newest cache.
  */
 export function cacheKeys(
   project: string,
   toolchain: string,
   suffix: string,
   closure?: string,
-): { key: string; restoreKeys: string[] } {
+  job: string = process.env.GITHUB_JOB ?? "",
+): Keys {
   const short = (text: string) => crypto.createHash("sha256").update(text).digest("hex").slice(0, 16);
   const manifest = path.join(project, "lake-manifest.json");
   const lock = fs.existsSync(manifest) ? short(fs.readFileSync(manifest, "utf8")) : "none";
@@ -66,14 +77,15 @@ export function cacheKeys(
   const where = short(path.relative(workspace, project).split(path.sep).join("/"));
   const mode = closure === undefined ? "all" : "needed";
   const name = toolchain.replace(/[^A-Za-z0-9.]+/g, "_");
-  const base = `setup-zan-v2-${process.platform}-${process.arch}-${where}-${mode}-${short(suffix.trim())}-${name}-`;
+  const base = `setup-zan-v3-${process.platform}-${process.arch}-${where}-${mode}-${short(suffix.trim())}-${name}-`;
   const withManifest = `${base}${lock}-`;
-  const sha = process.env.GITHUB_SHA ?? "local";
-  if (closure === undefined) {
-    return { key: `${withManifest}${sha}`, restoreKeys: [withManifest, base] };
-  }
-  const withClosure = `${withManifest}${closure.replace(/[^A-Za-z0-9]+/g, "")}-`;
-  return { key: `${withClosure}${sha}`, restoreKeys: [withClosure, withManifest, base] };
+  const last = closure === undefined ? withManifest : `${withManifest}${closure.replace(/[^A-Za-z0-9]+/g, "")}-`;
+  const commit = `${last}${process.env.GITHUB_SHA ?? "local"}-`;
+  return {
+    key: `${commit}${job.replace(/[^A-Za-z0-9_-]+/g, "_") || "job"}`,
+    commit,
+    restoreKeys: [...new Set([commit, last, withManifest, base])],
+  };
 }
 
 /** Move the directory `from` to `to`, and copy it if a rename is not possible. */
@@ -82,23 +94,9 @@ export function move(from: string, to: string): void {
   try {
     fs.renameSync(from, to);
   } catch {
-    fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true });
+    fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true });
     fs.rmSync(from, { recursive: true, force: true });
   }
-}
-
-/** The total size of the files in `dir`. */
-export function size(dir: string): number {
-  let total = 0;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const file = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      total += size(file);
-    } else if (entry.isFile()) {
-      total += fs.statSync(file).size;
-    }
-  }
-  return total;
 }
 
 /** A size in MiB, for the log. */

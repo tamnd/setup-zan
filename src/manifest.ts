@@ -12,6 +12,8 @@ export interface RawPackage {
   url?: unknown;
   rev?: unknown;
   subDir?: unknown;
+  /** The directory of a path package, relative to the project. */
+  dir?: unknown;
 }
 
 export interface Manifest {
@@ -31,7 +33,7 @@ export interface GitPackage {
 /** Whether `child` is `parent` or a path inside it. */
 export function inside(parent: string, child: string): boolean {
   const rel = path.relative(parent, child);
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
 }
 
 /** A package name is one path component, and not `.` or `..`. */
@@ -125,39 +127,83 @@ export function gitPackages(project: string, manifest: Manifest | undefined): { 
   return { ok, rejected };
 }
 
+/** Where a package is, and its Git commit if it has one. */
+export interface PackageDir {
+  root: string;
+  rev?: string;
+}
+
 /**
- * The root directory of each package of the project. A package with a
- * `subDir` has its root under the clone. Without a manifest, each
+ * The root directory of each package of the project. A Git package is in the
+ * packages directory, and one with a `subDir` has its root under the clone.
+ * A path package can be anywhere in `workspace`. Without a manifest, each
  * directory in `.lake/packages` is a package. A package that fails a check
  * is not in the result.
  */
-export function packageDirs(project: string): Map<string, string> {
-  const dirs = new Map<string, string>();
+export function packageDirs(project: string, workspace: string = project): Map<string, PackageDir> {
+  const dirs = new Map<string, PackageDir>();
   const manifest = readManifest(project);
   const dir = packagesDir(project, manifest);
-  if (!dir) {
-    return dirs;
-  }
-  const add = (name: unknown, sub: unknown) => {
-    if (!isPackageName(name) || !isSubDir(sub)) {
+  const add = (name: unknown, sub: unknown, rev: unknown) => {
+    if (!dir || !isPackageName(name) || !isSubDir(sub)) {
       return;
     }
     const clone = path.join(dir, name);
     const root = path.join(clone, typeof sub === "string" ? sub : "");
     if (path.dirname(clone) === dir && inside(clone, root)) {
-      dirs.set(name, root);
+      dirs.set(name, { root, rev: isRev(rev) ? rev.toLowerCase() : undefined });
     }
   };
   if (manifest && Array.isArray(manifest.packages)) {
     for (const p of rawPackages(manifest)) {
-      add(p.name, p.subDir);
+      if (p.type !== "path") {
+        add(p.name, p.subDir, p.rev);
+        continue;
+      }
+      if (!isPackageName(p.name) || typeof p.dir !== "string" || p.dir === "" || p.dir.includes("\0")) {
+        continue;
+      }
+      const root = path.resolve(project, p.dir);
+      if (root !== path.resolve(project) && reallyInside(workspace, root)) {
+        dirs.set(p.name, { root });
+      }
     }
-  } else if (fs.existsSync(dir)) {
+  } else if (dir && fs.existsSync(dir)) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (entry.isDirectory()) {
-        add(entry.name, undefined);
+        add(entry.name, undefined, undefined);
       }
     }
   }
   return dirs;
+}
+
+/** Whether `child` exists and is in `parent`, also after its links. */
+function reallyInside(parent: string, child: string): boolean {
+  try {
+    return inside(fs.realpathSync.native(parent), fs.realpathSync.native(child));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The packages whose build comes from the Mathlib cache: Mathlib, and the
+ * packages that the project has at the same commit as the manifest of
+ * Mathlib. The cache has no complete build of a package at another commit.
+ */
+export function mathlibPackages(dirs: Map<string, PackageDir>): Set<string> {
+  const names = new Set<string>();
+  for (const [name, { root }] of dirs) {
+    if (name.toLowerCase() !== "mathlib") {
+      continue;
+    }
+    names.add(name);
+    for (const p of rawPackages(readManifest(root))) {
+      if (typeof p.name === "string" && isRev(p.rev) && dirs.get(p.name)?.rev === p.rev.toLowerCase()) {
+        names.add(p.name);
+      }
+    }
+  }
+  return names;
 }

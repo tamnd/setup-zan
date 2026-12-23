@@ -1,0 +1,16 @@
+name = "driver"
+defaultTargets = ["Driver"]
+testDriver = "DriverTest"
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.37.1"
+
+[[lean_lib]]
+name = "Driver"
+
+# The tests import a Mathlib module that the library does not import.
+[[lean_lib]]
+name = "DriverTest"
+globs = ["DriverTest.+"]

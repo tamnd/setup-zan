@@ -8,6 +8,7 @@ import * as path from "node:path";
 import * as cache from "@actions/cache";
 import * as core from "@actions/core";
 import { gitPackages, isPackageName, packageDirs, readManifest } from "./manifest";
+import { needsAll, projectFiles } from "./needed";
 import { cacheKeys, mib, move, readToolchain, size, usesMathlib } from "./project";
 import { output, run } from "./run";
 import { EXE, installZan, resolveVersion } from "./zan";
@@ -71,10 +72,12 @@ export async function setup(): Promise<void> {
   const mathlib = want !== "none";
   core.setOutput("mathlib", String(mathlib));
   let closure: string | undefined;
-  if (want === "all") {
+  if (want === "needed") {
+    closure = await core.group("Get the Mathlib modules that the project imports", () =>
+      getNeeded(zan, version, project),
+    );
+  } else if (want === "all") {
     await core.group("Get the Mathlib cache", () => run(zan, ["cache", "get"], project));
-  } else if (want === "needed") {
-    closure = await core.group("Get the Mathlib modules that the project imports", () => getNeeded(zan, project));
   }
 
   const { key, restoreKeys } = cacheKeys(project, toolchain, core.getInput("cache-key-suffix"), closure);
@@ -138,45 +141,97 @@ function fromFork(): boolean {
 /**
  * What the `mathlib-cache` input asks for: all of the Mathlib cache, only the
  * modules that the project imports, or nothing. `auto` and `needed` get
- * nothing when the project does not depend on Mathlib.
+ * only the modules that the project imports, and nothing when the project
+ * does not depend on Mathlib. `true` is the old name of `all`.
  */
 export function mathlibCache(input: string, project: string): "all" | "needed" | "none" {
   const value = input.trim().toLowerCase() || "auto";
   switch (value) {
     case "auto":
-      return usesMathlib(project) ? "all" : "none";
     case "needed":
       return usesMathlib(project) ? "needed" : "none";
+    case "all":
     case "true":
       return "all";
     case "false":
       return "none";
     default:
-      throw new Error(`mathlib-cache must be auto, needed, true or false, not "${input}"`);
+      throw new Error(`mathlib-cache must be auto, needed, all, true or false, not "${input}"`);
+  }
+}
+
+/** The first zan version that has `zan cache get --needed`. */
+const NEEDED_SINCE = [0, 0, 9];
+
+/** True if zan `version` has `zan cache get --needed`. */
+export function hasNeeded(version: string): boolean {
+  const parts = version.split("-")[0].split(".").map(Number);
+  for (let i = 0; i < NEEDED_SINCE.length; i++) {
+    if (parts[i] !== NEEDED_SINCE[i]) {
+      return parts[i] > NEEDED_SINCE[i];
+    }
+  }
+  return !version.includes("-");
+}
+
+/** The first 64 KiB of a file of the project, which holds its header. */
+function readHead(project: string, file: string): string {
+  const fd = fs.openSync(path.join(project, file), "r");
+  try {
+    const buffer = Buffer.alloc(64 * 1024);
+    const n = fs.readSync(fd, buffer, 0, buffer.length, 0);
+    return buffer.subarray(0, n).toString("utf8");
+  } finally {
+    fs.closeSync(fd);
   }
 }
 
 /**
- * Run `zan cache get --needed` and give the digest of the modules that it
- * got: `none` when the project imports no module of the cache, and `all`
- * in Mathlib itself.
+ * Get the Mathlib modules that the project imports with
+ * `zan cache get --needed`, and give the digest of the modules that it got:
+ * `none` when the project imports no module of the cache. Get all of the
+ * cache, and give `undefined`, when zan cannot find the right modules.
  */
-async function getNeeded(zan: string, project: string): Promise<string> {
-  const text = await output(zan, ["--json", "cache", "get", "--needed"], project);
+async function getNeeded(zan: string, version: string, project: string): Promise<string | undefined> {
+  const getAll = async (why: string) => {
+    core.info(`${why}, so the action gets all of the Mathlib cache`);
+    await run(zan, ["cache", "get"], project);
+    return undefined;
+  };
+  if (!hasNeeded(version)) {
+    return getAll(`zan ${version} cannot get only the modules that the project imports`);
+  }
+  const why = needsAll(await projectFiles(project), (file) => readHead(project, file));
+  if (why) {
+    return getAll(why);
+  }
+  let text: string;
+  try {
+    text = await output(zan, ["--json", "cache", "get", "--needed"], project);
+  } catch (err) {
+    return getAll(`zan could not get the modules that the project imports (${err instanceof Error ? err.message : String(err)})`);
+  }
   const got = neededResult(text);
   for (const line of got.log) {
     core.info(line);
+  }
+  if (got.fallback) {
+    return getAll(got.fallback);
   }
   return got.closure;
 }
 
 /**
- * The digest in the `cache.got` event of the JSON lines of
- * `zan --json cache get --needed`, and the lines for the log.
+ * Read the JSON lines of `zan --json cache get --needed`: the digest in the
+ * `cache.got` event, or `undefined` when zan got all of the cache, the lines
+ * for the log, and the reason to get all of the cache if zan could not find
+ * the right modules.
  */
-export function neededResult(text: string): { closure: string; log: string[] } {
+export function neededResult(text: string): { closure?: string; log: string[]; fallback?: string } {
   const log: string[] = [];
-  let closure = "none";
+  let closure: string | undefined;
+  let fallback: string | undefined;
+  let got = false;
   for (const line of text.split("\n")) {
     if (line.trim() === "") {
       continue;
@@ -189,22 +244,47 @@ export function neededResult(text: string): { closure: string; log: string[] } {
       continue;
     }
     if (event.type !== "cache.got") {
-      const message = typeof event.message === "string" ? event.message : line;
+      // The events of the download and the unpack have no message.
+      if (typeof event.message !== "string") {
+        continue;
+      }
+      const message = event.message;
       log.push(event.type === "warning" || event.type === "error" ? `${event.type}: ${message}` : message);
+      if (event.type === "warning" && fallback === undefined) {
+        const file = /^zan cannot read the imports of `(.+?)`/.exec(message);
+        if (file) {
+          fallback = `zan cannot read the imports of ${file[1]}`;
+        }
+      }
       continue;
     }
+    got = true;
+    const modules = Number(event.modules);
+    const all = Number(event.all);
     if (event.needed === false) {
       // In Mathlib itself, zan gets all.
-      closure = "all";
-      log.push(`Got all ${String(event.modules)} Mathlib modules`);
+      closure = undefined;
+      log.push(`Got all ${modules} Mathlib modules, because this project is Mathlib`);
     } else if (typeof event.closure === "string" && /^[0-9a-f]{1,64}$/.test(event.closure)) {
-      closure = event.closure;
-      log.push(`Got ${String(event.modules)} of ${String(event.all)} Mathlib modules (closure ${closure})`);
+      if (modules >= all) {
+        closure = undefined;
+        log.push(`Got all ${all} Mathlib modules, because the project imports all of them`);
+      } else {
+        closure = event.closure;
+        log.push(
+          `Got ${modules} of ${all} Mathlib modules, the ones that the project imports (closure ${closure}). ` +
+            "To get all of them, set mathlib-cache: all",
+        );
+      }
     } else {
+      closure = "none";
       log.push("No file of the project imports a module of the Mathlib cache, so zan got nothing");
     }
   }
-  return { closure, log };
+  if (!got && fallback === undefined) {
+    fallback = "zan did not tell which modules it got";
+  }
+  return { closure, log, fallback };
 }
 
 /**

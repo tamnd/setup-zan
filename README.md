@@ -4,7 +4,7 @@ Use [zan](https://github.com/tamnd/zan) in GitHub Actions. The action:
 
 - installs zan and puts `zan`, `lean` and `lake` on `PATH`,
 - installs the Lean toolchain of your project,
-- gets the Mathlib cache when your project depends on Mathlib,
+- gets the Mathlib modules that your project imports when it depends on Mathlib,
 - keeps the build of your project in the GitHub Actions cache, so the next run builds only what changed.
 
 It works on Linux, macOS and Windows runners.
@@ -39,16 +39,27 @@ The cache keys start with `setup-zan-v2`. The mode (`all` or `needed`) and the `
 | `version` | the zan release of this version of the action | The zan version, for example `0.0.9`, or `latest`. |
 | `working-directory` | `.` | The directory of your Lean project. |
 | `toolchain` | from `lean-toolchain` | A toolchain for this job, for example `leanprover/lean4:v4.37.1`. |
-| `mathlib-cache` | `auto` | Get the Mathlib cache. `auto` gets it when the project depends on Mathlib. `needed` gets only the Mathlib modules that the project imports (see below). `true` or `false` turns it on or off. |
+| `mathlib-cache` | `auto` | Get the Mathlib cache. `auto` gets only the Mathlib modules that the project imports, when the project depends on Mathlib (see below). `needed` is the same as `auto`. `all` gets all of the Mathlib cache. `false` gets nothing. `true` is an old name of `all`. |
 | `cache` | `true` | `false` turns the cache off. `read-only` restores it and does not save it. Pull requests from forks always use `read-only`. |
 | `cache-key-suffix` | empty | Text to add to the cache key, for example to keep the caches of matrix jobs apart. |
 | `github-token` | the token of the job | Used only to find the latest zan release. |
 
 ### Only the Mathlib modules that the project imports
 
-With `mathlib-cache: needed`, the action runs `zan cache get --needed`. zan reads the imports of the `.lean` files of your project and of its packages that the Mathlib cache does not build, and gets only those Mathlib modules and their imports. For a project that imports `Mathlib.Data.Real.Basic`, that is 835 of 9,211 modules. This needs zan 0.0.9 or later.
+By default the action gets only the Mathlib modules that your project imports, not all of the Mathlib cache. lean-action gets all of it. The action runs `zan cache get --needed`. zan reads the imports of each `.lean` file in the project directory, and of the packages that the Mathlib cache does not build. These files include the libraries, the tests, the test and lint drivers, the executables and the scripts. zan then gets those Mathlib modules and their imports. For a project that imports `Mathlib.Data.Real.Basic`, that is 835 of 9,211 modules. The log tells how many modules the action got of how many, for example:
 
-If a file imports a Mathlib module in a way that zan cannot see, `lake build` builds that part of Mathlib from source. A needed get has its own cache keys, with a digest of the modules that zan got.
+```
+Got 2131 of 9211 Mathlib modules, the ones that the project imports (closure 43689c4f940f12c2). To get all of them, set mathlib-cache: all
+```
+
+The action gets all of the Mathlib cache, and the log names the first file that causes it, when:
+
+- a file imports `Mathlib`, which is all of Mathlib,
+- git tracks a `.lean` file in a directory whose name starts with `.`, or a link to a directory, because zan does not read these,
+- zan cannot read the imports of a file, or cannot get the modules,
+- the zan version is older than 0.0.9.
+
+If a later step imports a Mathlib module that no file of the project imports, Lake builds that module and its missing imports from source. This can occur when a step makes a file during the job, or when a program loads modules while it runs. Then set `mathlib-cache: all`. A get of only some modules has its own cache keys, with a digest of the modules that zan got.
 
 ## Outputs
 
@@ -61,15 +72,15 @@ If a file imports a Mathlib module in a way that zan cannot see, `lake build` bu
 
 ## Speed
 
-On 2026-12-23 we built a small Mathlib project 5 times for each kind of run on `ubuntu-latest`, with setup-zan and with lean-action v1.8.0, both with their default settings. The table gives the median job time in seconds, with the range.
+On 2026-12-23 we built a small Mathlib project 5 times for each kind of run on `ubuntu-latest`, with setup-zan and with lean-action v1.8.0. The table gives the median job time in seconds, with the range. The default of setup-zan gets only the modules that the project imports: 2,131 of 9,211 Mathlib modules for this project. With `mathlib-cache: all`, setup-zan gets all of them, the same as lean-action. lean-action had its default settings.
 
-| Run | setup-zan | lean-action v1.8.0 |
-|---|---|---|
-| Cold: no cache | 70 (52-74) | 131 (112-138) |
-| Warm: the same commit again | 67 (56-85) | 67 (55-98) |
-| New commit: the cache of the commit before | 71 (51-79) | 110 (92-124) |
+| Run | setup-zan, default | setup-zan, `all` | lean-action v1.8.0 |
+|---|---|---|---|
+| Cold: no cache | 37 (33-39) | 70 (52-74) | 131 (112-138) |
+| Warm: the same commit again | 31 (28-36) | 67 (56-85) | 67 (55-98) |
+| New commit: the cache of the commit before | 32 (29-35) | 71 (51-79) | 110 (92-124) |
 
-The warm runs are a tie. The setup-zan cache holds 7.4 MiB. The lean-action cache holds about 2.1 GiB, because it holds all of `.lake`. With `mathlib-cache: needed`, setup-zan got 2,131 of 9,211 Mathlib modules for this project, and the median jobs took 37 s cold, 31 s warm and 32 s on a new commit. Times on hosted runners change from run to run.
+The runs used setup-zan v1.1.0, so the default runs had `mathlib-cache: needed` and the `all` runs had the old default. With `all`, the warm runs are a tie with lean-action. The setup-zan cache holds 7.4 MiB. The lean-action cache holds about 2.1 GiB, because it holds all of `.lake`. Times on hosted runners change from run to run.
 
 [All runs and the method](docs/speed.md)
 

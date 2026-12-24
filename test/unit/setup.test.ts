@@ -7,7 +7,7 @@ import * as path from "node:path";
 import { test } from "node:test";
 import { headerImports, needsAll, trackedEntries } from "../../src/needed";
 import { cacheKeys, Keys } from "../../src/project";
-import { hasNeeded, mathlibCache, neededResult, noSync } from "../../src/setup";
+import { getsEarly, hasNeeded, mathlibCache, neededResult, noSync } from "../../src/setup";
 
 test("ZAN_NO_SYNC is set only on a GitHub-hosted runner", () => {
   assert.ok(noSync({ RUNNER_ENVIRONMENT: "github-hosted" }));
@@ -231,4 +231,13 @@ test("the keys of v1.2.0 are not used", () => {
   for (const k of restoreKeys) {
     assert.ok(k.startsWith("setup-zan-v3-"));
   }
+});
+
+test("only zan 0.0.11 and later on Linux gets the Mathlib cache during the install", () => {
+  assert.ok(getsEarly("linux", "0.0.11"));
+  assert.ok(getsEarly("linux", "0.1.0"));
+  assert.ok(!getsEarly("linux", "0.0.10"));
+  assert.ok(!getsEarly("linux", "0.0.11-rc.1"));
+  assert.ok(!getsEarly("darwin", "0.0.11"));
+  assert.ok(!getsEarly("win32", "0.0.11"));
 });

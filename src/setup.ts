@@ -9,7 +9,7 @@ import { check, isRealDir, LIST, List, merge, parseList, digest, walk } from "./
 import { gitPackages, isPackageName, packageDirs, readManifest } from "./manifest";
 import { needsAll, projectFiles } from "./needed";
 import { cacheKeys, Keys, mib, readToolchain, stageDir, usesMathlib } from "./project";
-import { output, run } from "./run";
+import { output, run, together } from "./run";
 import { EXE, installZan, resolveVersion } from "./zan";
 
 export async function setup(): Promise<void> {
@@ -47,33 +47,46 @@ export async function setup(): Promise<void> {
   const stage = stageDir(project);
 
   // The toolchain and the packages do not depend on each other, so the
-  // action gets them at the same time.
-  // The action waits for both, so no fetch goes on after a failure.
-  await core.group(`Install ${toolchain} and get the packages`, async () => {
-    const [install, fetch] = await Promise.allSettled([
-      run(zan, ["toolchain", "install", toolchain], project),
-      fetchPackages(project),
-    ]);
-    for (const result of [install, fetch]) {
-      if (result.status === "rejected") {
-        throw result.reason;
-      }
-    }
-  });
-
-  // The key of a needed get names the modules that it got, so the action
-  // restores the build after the get.
+  // action gets them at the same time. If one part fails, the action stops
+  // the other one. It then saves no cache, because only the end of this
+  // step tells the post step what to save.
   const want = mathlibCache(core.getInput("mathlib-cache"), project);
   const mathlib = want !== "none";
-  core.setOutput("mathlib", String(mathlib));
+  const early = mathlib && getsEarly(process.platform, version);
+  // The digest of the modules that a needed get got. The key of the cache
+  // has it, so the action restores the build after the get.
   let closure: string | undefined;
-  if (want === "needed") {
-    closure = await core.group("Get the Mathlib modules that the project imports", () =>
-      getNeeded(zan, version, project),
+  const get = async (signal?: AbortSignal) => {
+    if (want === "needed") {
+      closure = await getNeeded(zan, version, project, signal);
+    } else {
+      await run(zan, ["cache", "get"], project, { signal });
+    }
+  };
+  await core.group(`Install ${toolchain} and get the packages${early ? " and the Mathlib cache" : ""}`, () =>
+    together([
+      {
+        name: `the install of ${toolchain}`,
+        work: (signal) => run(zan, ["toolchain", "install", toolchain], project, { signal }),
+      },
+      {
+        name: early ? "the get of the Mathlib cache" : "the get of the packages",
+        work: async (signal) => {
+          await fetchPackages(project, signal);
+          if (early) {
+            await get(signal);
+          }
+        },
+      },
+    ]),
+  );
+  if (mathlib && !early) {
+    await core.group(
+      want === "needed" ? "Get the Mathlib modules that the project imports" : "Get the Mathlib cache",
+      () => get(),
     );
-  } else if (want === "all") {
-    await core.group("Get the Mathlib cache", () => run(zan, ["cache", "get"], project));
   }
+  core.setOutput("mathlib", String(mathlib));
 
   const keys = cacheKeys(project, toolchain, core.getInput("cache-key-suffix"), closure);
   let hit = "none";
@@ -160,18 +173,30 @@ export function mathlibCache(input: string, project: string): "all" | "needed" |
   }
 }
 
-/** The first zan version that has `zan cache get --needed`. */
-const NEEDED_SINCE = [0, 0, 9];
-
-/** True if zan `version` has `zan cache get --needed`. */
-export function hasNeeded(version: string): boolean {
+/** True if zan `version` is the release `since` or a later version. */
+function isSince(version: string, since: [number, number, number]): boolean {
   const parts = version.split("-")[0].split(".").map(Number);
-  for (let i = 0; i < NEEDED_SINCE.length; i++) {
-    if (parts[i] !== NEEDED_SINCE[i]) {
-      return parts[i] > NEEDED_SINCE[i];
+  for (let i = 0; i < since.length; i++) {
+    if (parts[i] !== since[i]) {
+      return parts[i] > since[i];
     }
   }
   return !version.includes("-");
+}
+
+/** True if zan `version` has `zan cache get --needed`. */
+export function hasNeeded(version: string): boolean {
+  return isSince(version, [0, 0, 9]);
+}
+
+/**
+ * Whether the action gets the Mathlib cache during the toolchain install.
+ * From 0.0.11, zan on Linux has its own `leantar`, so it unpacks the files
+ * before the toolchain is there. Elsewhere the unpack waits for the
+ * toolchain, so the action starts the get after the install.
+ */
+export function getsEarly(platform: NodeJS.Platform, version: string): boolean {
+  return platform === "linux" && isSince(version, [0, 0, 11]);
 }
 
 /** The first 64 KiB of a file of the project, which holds its header. */
@@ -192,10 +217,15 @@ function readHead(project: string, file: string): string {
  * `none` when the project imports no module of the cache. Get all of the
  * cache, and give `undefined`, when zan cannot find the right modules.
  */
-async function getNeeded(zan: string, version: string, project: string): Promise<string | undefined> {
+async function getNeeded(
+  zan: string,
+  version: string,
+  project: string,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
   const getAll = async (why: string) => {
     core.info(`${why}, so the action gets all of the Mathlib cache`);
-    await run(zan, ["cache", "get"], project);
+    await run(zan, ["cache", "get"], project, { signal });
     return undefined;
   };
   if (!hasNeeded(version)) {
@@ -207,8 +237,9 @@ async function getNeeded(zan: string, version: string, project: string): Promise
   }
   let text: string;
   try {
-    text = await output(zan, ["--json", "cache", "get", "--needed"], project);
+    text = await output(zan, ["--json", "cache", "get", "--needed"], project, signal);
   } catch (err) {
+    signal?.throwIfAborted();
     return getAll(`zan could not get the modules that the project imports (${err instanceof Error ? err.message : String(err)})`);
   }
   const got = neededResult(text);
@@ -295,7 +326,7 @@ export function neededResult(text: string): { closure?: string; log: string[]; f
  * of Mathlib takes about a minute on a GitHub runner. If a package fails a
  * check of the manifest or a fetch fails, the action leaves it to Lake.
  */
-async function fetchPackages(project: string): Promise<void> {
+async function fetchPackages(project: string, signal: AbortSignal): Promise<void> {
   const manifest = readManifest(project);
   if (!manifest) {
     core.info("The project has no lake-manifest.json that the action can read, so Lake gets the packages");
@@ -310,17 +341,21 @@ async function fetchPackages(project: string): Promise<void> {
     work.map(async (p) => {
       try {
         fs.mkdirSync(p.target, { recursive: true });
-        await run("git", ["-c", "init.defaultBranch=main", "init", "--quiet"], p.target);
-        await run("git", ["remote", "add", "--", "origin", p.url], p.target);
-        await run("git", ["fetch", "--quiet", "--depth", "1", "--", "origin", p.rev], p.target);
-        await run("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", p.rev, "--"], p.target);
+        await run("git", ["-c", "init.defaultBranch=main", "init", "--quiet"], p.target, { signal });
+        await run("git", ["remote", "add", "--", "origin", p.url], p.target, { signal });
+        await run("git", ["fetch", "--quiet", "--depth", "1", "--", "origin", p.rev], p.target, { signal });
+        await run("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", p.rev, "--"], p.target, { signal });
         core.info(`${p.name}: ${p.url} at ${p.rev}`);
       } catch (err) {
-        fs.rmSync(p.target, { recursive: true, force: true });
+        fs.rmSync(p.target, { recursive: true, force: true, maxRetries: 5 });
+        if (signal.aborted) {
+          return;
+        }
         core.info(`${p.name}: ${err instanceof Error ? err.message : String(err)}. Lake gets this package`);
       }
     }),
   );
+  signal.throwIfAborted();
 }
 
 /**
@@ -419,7 +454,7 @@ async function placePackages(stage: string, project: string, workspace: string, 
   let dirs = packageDirs(project, workspace);
   if (names.some((name) => !fs.existsSync(dirs.get(name)?.root ?? ""))) {
     try {
-      await core.group("Resolve the packages with Lake", () => run(lake, ["env"], project, true));
+      await core.group("Resolve the packages with Lake", () => run(lake, ["env"], project, { quiet: true }));
     } catch (err) {
       core.warning(`setup-zan could not get the packages: ${err instanceof Error ? err.message : String(err)}`);
       return;

@@ -28,8 +28,6 @@ After the action, run your usual commands: `lake build`, `lake test`, `lake exe 
 
 On a GitHub-hosted runner, also in a `container:` job, the action sets `ZAN_NO_SYNC=1` for zan 0.0.7 and later, unless you set it yourself. Then a toolchain install does not wait until its data is on the disk, because GitHub throws the machine away after the job. On a self-hosted runner, zan still waits for the disk. To keep the syncs on a GitHub-hosted runner too, set `ZAN_NO_SYNC: 0` in the `env` of the job; an empty value and `false` also keep them.
 
-The action installs the toolchain and gets the packages of your project at the same time. On Linux, with zan 0.0.11 or later, it also gets the Mathlib cache during the toolchain install. If one of these parts fails, the action stops the other one, fails with the error of the first one, and saves no cache.
-
 ## The cache
 
 The action stores the build that Lake made on the runner, and nothing that you can download again:

@@ -9302,8 +9302,8 @@ var require_retry_handler = __commonJS({
             this.abort(contentLengthError);
             return false;
           }
-          const { start, size, end = size - 1 } = contentRange;
-          if (this.start !== start || this.end != null && this.end !== end) {
+          const { start, size, end: end2 = size - 1 } = contentRange;
+          if (this.start !== start || this.end != null && this.end !== end2) {
             this.abort(
               new RequestRetryError("Content-Range mismatch", statusCode, {
                 headers,
@@ -9332,14 +9332,14 @@ var require_retry_handler = __commonJS({
               this.abort(contentLengthError);
               return false;
             }
-            const { start, size, end = size - 1 } = range3;
+            const { start, size, end: end2 = size - 1 } = range3;
             assert4(
               start != null && Number.isFinite(start),
               "content-range mismatch"
             );
-            assert4(end != null && Number.isFinite(end), "invalid content-length");
+            assert4(end2 != null && Number.isFinite(end2), "invalid content-length");
             this.start = start;
-            this.end = end;
+            this.end = end2;
           }
           if (this.end == null) {
             const contentLength2 = headers["content-length"];
@@ -9665,8 +9665,8 @@ var require_readable = __commonJS({
       const { _readableState: state3 } = consume2.stream;
       if (state3.bufferIndex) {
         const start = state3.bufferIndex;
-        const end = state3.buffer.length;
-        for (let n = start; n < end; n++) {
+        const end2 = state3.buffer.length;
+        for (let n = start; n < end2; n++) {
           consumePush(consume2, state3.buffer[n]);
         }
       } else {
@@ -18683,8 +18683,8 @@ ${value}`;
         for (let i = this.lineChunkIndex; i <= this.chunkIndex; i++) {
           const chunk = this.chunks[i];
           const start = i === this.lineChunkIndex ? this.linePos : 0;
-          const end = i === this.chunkIndex ? this.pos : chunk.length;
-          const slice = chunk.subarray(start, end);
+          const end2 = i === this.chunkIndex ? this.pos : chunk.length;
+          const slice = chunk.subarray(start, end2);
           length += slice.length;
           chunks.push(slice);
         }
@@ -20175,15 +20175,15 @@ var require_trim_comparator_whitespace = __commonJS({
       if (start >= digitRuns.previousStart && start < digitRuns.previousEnd) {
         return Math.min(start + limit, digitRuns.previousEnd);
       }
-      let end = start + 1;
-      while (isDigit(range3[end])) {
-        end++;
+      let end2 = start + 1;
+      while (isDigit(range3[end2])) {
+        end2++;
       }
       digitRuns.previousStart = digitRuns.start;
       digitRuns.previousEnd = digitRuns.end;
       digitRuns.start = start;
-      digitRuns.end = end;
-      return Math.min(start + limit, end);
+      digitRuns.end = end2;
+      return Math.min(start + limit, end2);
     };
     var findVersionNumberEndIndex = (range3, start, loose, digitRuns) => {
       if (!loose && range3[start] === "0") {
@@ -20194,12 +20194,12 @@ var require_trim_comparator_whitespace = __commonJS({
     var findPrereleaseIdentifierEndIndex = (range3, start, loose, digitRuns) => {
       const digitsEnd = findDigitsEndIndex(range3, start, MAX_LENGTH, digitRuns);
       if (isLetter(range3[digitsEnd]) || range3[digitsEnd] === "-") {
-        let end = digitsEnd + 1;
-        const limit = end + MAX_SAFE_BUILD_LENGTH;
-        while (end < limit && isIdentifierCharacter(range3[end])) {
-          end++;
+        let end2 = digitsEnd + 1;
+        const limit = end2 + MAX_SAFE_BUILD_LENGTH;
+        while (end2 < limit && isIdentifierCharacter(range3[end2])) {
+          end2++;
         }
-        return end;
+        return end2;
       }
       return findVersionNumberEndIndex(range3, start, loose, digitRuns);
     };
@@ -20209,62 +20209,62 @@ var require_trim_comparator_whitespace = __commonJS({
         return start;
       }
       const identifierStart = start + (hyphen ? 1 : 0);
-      let end = findPrereleaseIdentifierEndIndex(range3, identifierStart, loose, digitRuns);
-      if (end === identifierStart) {
+      let end2 = findPrereleaseIdentifierEndIndex(range3, identifierStart, loose, digitRuns);
+      if (end2 === identifierStart) {
         if (!loose || !hyphen) {
           return start;
         }
-        end = findPrereleaseIdentifierEndIndex(range3, start, loose, digitRuns);
+        end2 = findPrereleaseIdentifierEndIndex(range3, start, loose, digitRuns);
       }
-      while (range3[end] === ".") {
-        const next = findPrereleaseIdentifierEndIndex(range3, end + 1, loose, digitRuns);
-        if (next === end + 1) {
+      while (range3[end2] === ".") {
+        const next = findPrereleaseIdentifierEndIndex(range3, end2 + 1, loose, digitRuns);
+        if (next === end2 + 1) {
           break;
         }
-        end = next;
+        end2 = next;
       }
-      return end;
+      return end2;
     };
     var findBuildIdentifierEndIndex = (range3, start) => {
-      let end = start;
-      while (end - start < MAX_SAFE_BUILD_LENGTH && isIdentifierCharacter(range3[end])) {
-        end++;
+      let end2 = start;
+      while (end2 - start < MAX_SAFE_BUILD_LENGTH && isIdentifierCharacter(range3[end2])) {
+        end2++;
       }
-      return end;
+      return end2;
     };
     var findBuildEndIndex = (range3, start) => {
       if (range3[start] !== "+") {
         return start;
       }
-      let end = findBuildIdentifierEndIndex(range3, start + 1);
-      if (end === start + 1) {
+      let end2 = findBuildIdentifierEndIndex(range3, start + 1);
+      if (end2 === start + 1) {
         return start;
       }
-      while (range3[end] === ".") {
-        const next = findBuildIdentifierEndIndex(range3, end + 1);
-        if (next === end + 1) {
+      while (range3[end2] === ".") {
+        const next = findBuildIdentifierEndIndex(range3, end2 + 1);
+        if (next === end2 + 1) {
           break;
         }
-        end = next;
+        end2 = next;
       }
-      return end;
+      return end2;
     };
     var findLooseFullVersionEndIndex = (range3, start, digitRuns) => {
-      let end = start;
+      let end2 = start;
       for (let component = 0; component < 3; component++) {
-        const next = findVersionNumberEndIndex(range3, end, true, digitRuns);
-        if (next === end) {
+        const next = findVersionNumberEndIndex(range3, end2, true, digitRuns);
+        if (next === end2) {
           return start;
         }
-        end = next;
+        end2 = next;
         if (component < 2) {
-          if (range3[end] !== ".") {
+          if (range3[end2] !== ".") {
             return start;
           }
-          end++;
+          end2++;
         }
       }
-      const prereleaseEnd = findPrereleaseEndIndex(range3, end, true, digitRuns);
+      const prereleaseEnd = findPrereleaseEndIndex(range3, end2, true, digitRuns);
       return findBuildEndIndex(range3, prereleaseEnd);
     };
     var findPartialVersionComponentEndIndex = (range3, start, digitRuns) => {
@@ -20274,18 +20274,18 @@ var require_trim_comparator_whitespace = __commonJS({
       return isVersionStart(range3[start]) ? start + 1 : start;
     };
     var findPartialVersionEndIndex = (range3, start, digitRuns) => {
-      let end = findPartialVersionComponentEndIndex(range3, start, digitRuns);
+      let end2 = findPartialVersionComponentEndIndex(range3, start, digitRuns);
       for (let component = 0; component < 2; component++) {
-        if (range3[end] !== ".") {
-          return end;
+        if (range3[end2] !== ".") {
+          return end2;
         }
-        const next = findPartialVersionComponentEndIndex(range3, end + 1, digitRuns);
-        if (next === end + 1) {
-          return end;
+        const next = findPartialVersionComponentEndIndex(range3, end2 + 1, digitRuns);
+        if (next === end2 + 1) {
+          return end2;
         }
-        end = next;
+        end2 = next;
       }
-      const prereleaseEnd = findPrereleaseEndIndex(range3, end, false, digitRuns);
+      const prereleaseEnd = findPrereleaseEndIndex(range3, end2, false, digitRuns);
       return findBuildEndIndex(range3, prereleaseEnd);
     };
     var findVersionEndIndex = (range3, start, digitRuns) => {
@@ -23035,8 +23035,8 @@ var require_goog_varint = __commonJS({
       const base = 1e6;
       let lowBits = 0;
       let highBits = 0;
-      function add1e6digit(begin, end) {
-        const digit1e6 = Number(dec.slice(begin, end));
+      function add1e6digit(begin, end2) {
+        const digit1e6 = Number(dec.slice(begin, end2));
         highBits *= base;
         lowBits = lowBits * base + digit1e6;
         if (lowBits >= TWO_PWR_32_DBL) {
@@ -24859,8 +24859,8 @@ var require_reflection_binary_reader = __commonJS({
        */
       read(reader, message2, options, length) {
         this.prepare();
-        const end = length === void 0 ? reader.len : reader.pos + length;
-        while (reader.pos < end) {
+        const end2 = length === void 0 ? reader.len : reader.pos + length;
+        while (reader.pos < end2) {
           const [fieldNo, wireType] = reader.tag(), field = this.fieldNoToField.get(fieldNo);
           if (!field) {
             let u = options.readUnknownField;
@@ -24915,10 +24915,10 @@ var require_reflection_binary_reader = __commonJS({
        */
       mapEntry(field, reader, options) {
         let length = reader.uint32();
-        let end = reader.pos + length;
+        let end2 = reader.pos + length;
         let key = void 0;
         let val = void 0;
-        while (reader.pos < end) {
+        while (reader.pos < end2) {
           let [fieldNo, wireType] = reader.tag();
           switch (fieldNo) {
             case 1:
@@ -28586,8 +28586,8 @@ var ToolRunner = class extends events.EventEmitter {
     }
     return this.args;
   }
-  _endsWith(str, end) {
-    return str.endsWith(end);
+  _endsWith(str, end2) {
+    return str.endsWith(end2);
   }
   _isCmdFile() {
     const upperToolPath = this.toolPath.toUpperCase();
@@ -30475,11 +30475,11 @@ var AST = class {
           }
         }
       }
-      let end = "";
+      let end2 = "";
       if (this.isEnd() && this.#root.#filledNegs && this.#parent?.type === "!") {
-        end = "(?:$|\\/)";
+        end2 = "(?:$|\\/)";
       }
-      const final2 = start2 + src + end;
+      const final2 = start2 + src + end2;
       return [
         final2,
         unescape(src),
@@ -39288,9 +39288,9 @@ function resolveEnotation(str, trimmedStr, options) {
 }
 function trimZeros(numStr) {
   if (numStr && numStr.indexOf(".") !== -1) {
-    let end = numStr.length;
-    while (end > 0 && numStr.charCodeAt(end - 1) === 48) end--;
-    numStr = numStr.slice(0, end);
+    let end2 = numStr.length;
+    while (end2 > 0 && numStr.charCodeAt(end2 - 1) === 48) end2--;
+    numStr = numStr.slice(0, end2);
     if (numStr === ".") numStr = "0";
     else if (numStr[0] === ".") numStr = "0" + numStr;
     else if (numStr[numStr.length - 1] === ".") numStr = numStr.substring(0, numStr.length - 1);
@@ -42626,20 +42626,20 @@ var BuffersStream = class extends import_node_stream2.Readable {
       const remainingCapacityInThisBuffer = this.buffers[this.bufferIndex].byteLength - this.byteOffsetInCurrentBuffer;
       const remaining = Math.min(remainingCapacityInThisBuffer, remainingDataInAllBuffers);
       if (remaining > size - i) {
-        const end = this.byteOffsetInCurrentBuffer + size - i;
-        outBuffers.push(this.buffers[this.bufferIndex].slice(this.byteOffsetInCurrentBuffer, end));
+        const end2 = this.byteOffsetInCurrentBuffer + size - i;
+        outBuffers.push(this.buffers[this.bufferIndex].slice(this.byteOffsetInCurrentBuffer, end2));
         this.pushedBytesLength += size - i;
-        this.byteOffsetInCurrentBuffer = end;
+        this.byteOffsetInCurrentBuffer = end2;
         i = size;
         break;
       } else {
-        const end = this.byteOffsetInCurrentBuffer + remaining;
-        outBuffers.push(this.buffers[this.bufferIndex].slice(this.byteOffsetInCurrentBuffer, end));
+        const end2 = this.byteOffsetInCurrentBuffer + remaining;
+        outBuffers.push(this.buffers[this.bufferIndex].slice(this.byteOffsetInCurrentBuffer, end2));
         if (remaining === remainingCapacityInThisBuffer) {
           this.byteOffsetInCurrentBuffer = 0;
           this.bufferIndex++;
         } else {
-          this.byteOffsetInCurrentBuffer = end;
+          this.byteOffsetInCurrentBuffer = end2;
         }
         this.pushedBytesLength += remaining;
         i += remaining;
@@ -64423,9 +64423,9 @@ var Batch = class {
 // node_modules/@azure/storage-blob/dist/esm/utils/utils.js
 var import_node_fs = __toESM(require("node:fs"), 1);
 var import_node_util4 = __toESM(require("node:util"), 1);
-async function streamToBuffer(stream3, buffer3, offset, end, encoding) {
+async function streamToBuffer(stream3, buffer3, offset, end2, encoding) {
   let pos = 0;
-  const count = end - offset;
+  const count = end2 - offset;
   return new Promise((resolve5, reject) => {
     const timeout = setTimeout(() => reject(new Error(`The operation cannot be completed in timeout.`)), REQUEST_TIMEOUT);
     stream3.on("readable", () => {
@@ -66291,8 +66291,8 @@ var BlockBlobClient = class _BlockBlobClient extends BlobClient {
         batch.addOperation(async () => {
           const blockID = generateBlockID(blockIDPrefix, i);
           const start = blockSize * i;
-          const end = i === numBlocks - 1 ? size : start + blockSize;
-          const contentLength2 = end - start;
+          const end2 = i === numBlocks - 1 ? size : start + blockSize;
+          const contentLength2 = end2 - start;
           blockList.push(blockID);
           await this.stageBlock(blockID, bodyFactory(start, contentLength2), contentLength2, {
             abortSignal: options.abortSignal,
@@ -68021,17 +68021,17 @@ function reserveCache(key, paths, options) {
     return response;
   });
 }
-function getContentRange(start, end) {
-  return `bytes ${start}-${end}/*`;
+function getContentRange(start, end2) {
+  return `bytes ${start}-${end2}/*`;
 }
-function uploadChunk(httpClient, resourceUrl, openStream, start, end) {
+function uploadChunk(httpClient, resourceUrl, openStream, start, end2) {
   return __awaiter15(this, void 0, void 0, function* () {
-    debug(`Uploading chunk of size ${end - start + 1} bytes at offset ${start} with content range: ${getContentRange(start, end)}`);
+    debug(`Uploading chunk of size ${end2 - start + 1} bytes at offset ${start} with content range: ${getContentRange(start, end2)}`);
     const additionalHeaders = {
       "Content-Type": "application/octet-stream",
-      "Content-Range": getContentRange(start, end)
+      "Content-Range": getContentRange(start, end2)
     };
-    const uploadChunkResponse = yield retryHttpClientResponse(`uploadChunk (start: ${start}, end: ${end})`, () => __awaiter15(this, void 0, void 0, function* () {
+    const uploadChunkResponse = yield retryHttpClientResponse(`uploadChunk (start: ${start}, end: ${end2})`, () => __awaiter15(this, void 0, void 0, function* () {
       return httpClient.sendStream("PATCH", resourceUrl, openStream(), additionalHeaders);
     }));
     if (!isSuccessStatusCode(uploadChunkResponse.message.statusCode)) {
@@ -68055,16 +68055,16 @@ function uploadFile(httpClient, cacheId, archivePath, options) {
         while (offset < fileSize) {
           const chunkSize = Math.min(fileSize - offset, maxChunkSize);
           const start = offset;
-          const end = offset + chunkSize - 1;
+          const end2 = offset + chunkSize - 1;
           offset += maxChunkSize;
           yield uploadChunk(httpClient, resourceUrl, () => fs7.createReadStream(archivePath, {
             fd,
             start,
-            end,
+            end: end2,
             autoClose: false
           }).on("error", (error2) => {
             throw new Error(`Cache upload failed because file read failed with ${error2.message}`);
-          }), start, end);
+          }), start, end2);
         }
       })));
     } finally {
@@ -68153,8 +68153,8 @@ var CacheScope$Type = class extends import_runtime5.MessageType {
     return message2;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
-    while (reader.pos < end) {
+    let message2 = target !== null && target !== void 0 ? target : this.create(), end2 = reader.pos + length;
+    while (reader.pos < end2) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* string scope */
@@ -68211,8 +68211,8 @@ var CacheMetadata$Type = class extends import_runtime10.MessageType {
     return message2;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
-    while (reader.pos < end) {
+    let message2 = target !== null && target !== void 0 ? target : this.create(), end2 = reader.pos + length;
+    while (reader.pos < end2) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* int64 repository_id */
@@ -68276,8 +68276,8 @@ var CreateCacheEntryRequest$Type = class extends import_runtime15.MessageType {
     return message2;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
-    while (reader.pos < end) {
+    let message2 = target !== null && target !== void 0 ? target : this.create(), end2 = reader.pos + length;
+    while (reader.pos < end2) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* github.actions.results.entities.v1.CacheMetadata metadata */
@@ -68351,8 +68351,8 @@ var CreateCacheEntryResponse$Type = class extends import_runtime15.MessageType {
     return message2;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
-    while (reader.pos < end) {
+    let message2 = target !== null && target !== void 0 ? target : this.create(), end2 = reader.pos + length;
+    while (reader.pos < end2) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* bool ok */
@@ -68427,8 +68427,8 @@ var FinalizeCacheEntryUploadRequest$Type = class extends import_runtime15.Messag
     return message2;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
-    while (reader.pos < end) {
+    let message2 = target !== null && target !== void 0 ? target : this.create(), end2 = reader.pos + length;
+    while (reader.pos < end2) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* github.actions.results.entities.v1.CacheMetadata metadata */
@@ -68508,8 +68508,8 @@ var FinalizeCacheEntryUploadResponse$Type = class extends import_runtime15.Messa
     return message2;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
-    while (reader.pos < end) {
+    let message2 = target !== null && target !== void 0 ? target : this.create(), end2 = reader.pos + length;
+    while (reader.pos < end2) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* bool ok */
@@ -68585,8 +68585,8 @@ var GetCacheEntryDownloadURLRequest$Type = class extends import_runtime15.Messag
     return message2;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
-    while (reader.pos < end) {
+    let message2 = target !== null && target !== void 0 ? target : this.create(), end2 = reader.pos + length;
+    while (reader.pos < end2) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* github.actions.results.entities.v1.CacheMetadata metadata */
@@ -68666,8 +68666,8 @@ var GetCacheEntryDownloadURLResponse$Type = class extends import_runtime15.Messa
     return message2;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
-    while (reader.pos < end) {
+    let message2 = target !== null && target !== void 0 ? target : this.create(), end2 = reader.pos + length;
+    while (reader.pos < end2) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* bool ok */
@@ -69912,38 +69912,73 @@ var path15 = __toESM(require("node:path"));
 
 // src/run.ts
 var import_node_child_process = require("node:child_process");
-function run(program, args, cwd, quiet = false) {
+async function run(program, args, cwd, { quiet = false, signal } = {}) {
+  signal?.throwIfAborted();
+  const child2 = (0, import_node_child_process.spawn)(program, args, {
+    cwd,
+    stdio: ["ignore", quiet ? "ignore" : "inherit", "inherit"],
+    detached: hasGroup(signal)
+  });
+  await end(child2, [program, ...args], signal);
+}
+async function output(program, args, cwd, signal) {
+  signal?.throwIfAborted();
+  const child2 = (0, import_node_child_process.spawn)(program, args, { cwd, stdio: ["ignore", "pipe", "inherit"], detached: hasGroup(signal) });
+  const chunks = [];
+  child2.stdout.on("data", (chunk) => chunks.push(chunk));
+  try {
+    await end(child2, [program, ...args], signal);
+  } catch (err) {
+    process.stdout.write(Buffer.concat(chunks));
+    throw err;
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+function hasGroup(signal) {
+  return signal !== void 0 && process.platform !== "win32";
+}
+function end(child2, command, signal) {
   return new Promise((resolve5, reject) => {
-    const child2 = (0, import_node_child_process.spawn)(program, args, { cwd, stdio: ["ignore", quiet ? "ignore" : "inherit", "inherit"] });
+    const stop = () => {
+      if (child2.pid === void 0 || !hasGroup(signal)) {
+        child2.kill();
+        return;
+      }
+      try {
+        process.kill(-child2.pid, "SIGTERM");
+      } catch {
+      }
+    };
+    signal?.addEventListener("abort", stop, { once: true });
     child2.on("error", reject);
-    child2.on("close", (code, signal) => {
+    child2.on("close", (code, by) => {
+      signal?.removeEventListener("abort", stop);
       if (code === 0) {
         resolve5();
       } else {
-        reject(failure(program, args, code, signal));
+        reject(new Error(`${command.join(" ")} ${by ? `was stopped by ${by}` : `exited with status ${code}`}`));
       }
     });
   });
 }
-function output(program, args, cwd) {
-  return new Promise((resolve5, reject) => {
-    const child2 = (0, import_node_child_process.spawn)(program, args, { cwd, stdio: ["ignore", "pipe", "inherit"] });
-    const chunks = [];
-    child2.stdout.on("data", (chunk) => chunks.push(chunk));
-    child2.on("error", reject);
-    child2.on("close", (code, signal) => {
-      if (code === 0) {
-        resolve5(Buffer.concat(chunks).toString("utf8"));
-      } else {
-        process.stdout.write(Buffer.concat(chunks));
-        reject(failure(program, args, code, signal));
+async function together(parts) {
+  const stop = new AbortController();
+  let first;
+  await Promise.all(
+    parts.map(async ({ name, work }) => {
+      try {
+        await work(stop.signal);
+      } catch (err) {
+        if (first === void 0) {
+          first = new Error(`${name} failed: ${err instanceof Error ? err.message : String(err)}`);
+          stop.abort();
+        }
       }
-    });
-  });
-}
-function failure(program, args, code, signal) {
-  const how = signal ? `was stopped by ${signal}` : `exited with status ${code}`;
-  return new Error(`${[program, ...args].join(" ")} ${how}`);
+    })
+  );
+  if (first) {
+    throw first;
+  }
 }
 
 // src/needed.ts
@@ -70036,8 +70071,8 @@ function headerImports(text) {
     if (/\s/.test(text[i])) {
       i++;
     } else if (text.startsWith("--", i)) {
-      const end = text.indexOf("\n", i);
-      i = end < 0 ? text.length : end + 1;
+      const end2 = text.indexOf("\n", i);
+      i = end2 < 0 ? text.length : end2 + 1;
     } else if (text.startsWith("/-", i)) {
       let depth = 1;
       i += 2;
@@ -70695,29 +70730,42 @@ async function setup() {
   }
   const mode = cacheMode(getInput("cache"));
   const stage = stageDir(project);
-  await group(`Install ${toolchain} and get the packages`, async () => {
-    const [install, fetch2] = await Promise.allSettled([
-      run(zan, ["toolchain", "install", toolchain], project),
-      fetchPackages(project)
-    ]);
-    for (const result of [install, fetch2]) {
-      if (result.status === "rejected") {
-        throw result.reason;
-      }
-    }
-  });
   const want = mathlibCache(getInput("mathlib-cache"), project);
   const mathlib = want !== "none";
-  setOutput("mathlib", String(mathlib));
+  const early = mathlib && getsEarly(process.platform, version3);
   let closure;
-  if (want === "needed") {
-    closure = await group(
-      "Get the Mathlib modules that the project imports",
-      () => getNeeded(zan, version3, project)
+  const get = async (signal) => {
+    if (want === "needed") {
+      closure = await getNeeded(zan, version3, project, signal);
+    } else {
+      await run(zan, ["cache", "get"], project, { signal });
+    }
+  };
+  await group(
+    `Install ${toolchain} and get the packages${early ? " and the Mathlib cache" : ""}`,
+    () => together([
+      {
+        name: `the install of ${toolchain}`,
+        work: (signal) => run(zan, ["toolchain", "install", toolchain], project, { signal })
+      },
+      {
+        name: early ? "the get of the Mathlib cache" : "the get of the packages",
+        work: async (signal) => {
+          await fetchPackages(project, signal);
+          if (early) {
+            await get(signal);
+          }
+        }
+      }
+    ])
+  );
+  if (mathlib && !early) {
+    await group(
+      want === "needed" ? "Get the Mathlib modules that the project imports" : "Get the Mathlib cache",
+      () => get()
     );
-  } else if (want === "all") {
-    await group("Get the Mathlib cache", () => run(zan, ["cache", "get"], project));
   }
+  setOutput("mathlib", String(mathlib));
   const keys = cacheKeys(project, toolchain, getInput("cache-key-suffix"), closure);
   let hit = "none";
   if (mode !== "false") {
@@ -70779,15 +70827,20 @@ function mathlibCache(input, project) {
       throw new Error(`mathlib-cache must be auto, needed, all, true or false, not "${input}"`);
   }
 }
-var NEEDED_SINCE = [0, 0, 9];
-function hasNeeded(version3) {
+function isSince(version3, since) {
   const parts = version3.split("-")[0].split(".").map(Number);
-  for (let i = 0; i < NEEDED_SINCE.length; i++) {
-    if (parts[i] !== NEEDED_SINCE[i]) {
-      return parts[i] > NEEDED_SINCE[i];
+  for (let i = 0; i < since.length; i++) {
+    if (parts[i] !== since[i]) {
+      return parts[i] > since[i];
     }
   }
   return !version3.includes("-");
+}
+function hasNeeded(version3) {
+  return isSince(version3, [0, 0, 9]);
+}
+function getsEarly(platform2, version3) {
+  return platform2 === "linux" && isSince(version3, [0, 0, 11]);
 }
 function readHead(project, file) {
   const fd = fs14.openSync(path19.join(project, file), "r");
@@ -70799,10 +70852,10 @@ function readHead(project, file) {
     fs14.closeSync(fd);
   }
 }
-async function getNeeded(zan, version3, project) {
+async function getNeeded(zan, version3, project, signal) {
   const getAll = async (why2) => {
     info(`${why2}, so the action gets all of the Mathlib cache`);
-    await run(zan, ["cache", "get"], project);
+    await run(zan, ["cache", "get"], project, { signal });
     return void 0;
   };
   if (!hasNeeded(version3)) {
@@ -70814,8 +70867,9 @@ async function getNeeded(zan, version3, project) {
   }
   let text;
   try {
-    text = await output(zan, ["--json", "cache", "get", "--needed"], project);
+    text = await output(zan, ["--json", "cache", "get", "--needed"], project, signal);
   } catch (err) {
+    signal?.throwIfAborted();
     return getAll(`zan could not get the modules that the project imports (${err instanceof Error ? err.message : String(err)})`);
   }
   const got = neededResult(text);
@@ -70882,7 +70936,7 @@ function neededResult(text) {
   }
   return { closure, log: log2, fallback };
 }
-async function fetchPackages(project) {
+async function fetchPackages(project, signal) {
   const manifest = readManifest(project);
   if (!manifest) {
     info("The project has no lake-manifest.json that the action can read, so Lake gets the packages");
@@ -70897,17 +70951,21 @@ async function fetchPackages(project) {
     work.map(async (p) => {
       try {
         fs14.mkdirSync(p.target, { recursive: true });
-        await run("git", ["-c", "init.defaultBranch=main", "init", "--quiet"], p.target);
-        await run("git", ["remote", "add", "--", "origin", p.url], p.target);
-        await run("git", ["fetch", "--quiet", "--depth", "1", "--", "origin", p.rev], p.target);
-        await run("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", p.rev, "--"], p.target);
+        await run("git", ["-c", "init.defaultBranch=main", "init", "--quiet"], p.target, { signal });
+        await run("git", ["remote", "add", "--", "origin", p.url], p.target, { signal });
+        await run("git", ["fetch", "--quiet", "--depth", "1", "--", "origin", p.rev], p.target, { signal });
+        await run("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", p.rev, "--"], p.target, { signal });
         info(`${p.name}: ${p.url} at ${p.rev}`);
       } catch (err) {
-        fs14.rmSync(p.target, { recursive: true, force: true });
+        fs14.rmSync(p.target, { recursive: true, force: true, maxRetries: 5 });
+        if (signal.aborted) {
+          return;
+        }
         info(`${p.name}: ${err instanceof Error ? err.message : String(err)}. Lake gets this package`);
       }
     })
   );
+  signal.throwIfAborted();
 }
 async function restore(stage, keys, project) {
   fs14.rmSync(stage, { recursive: true, force: true });
@@ -70985,7 +71043,7 @@ async function placePackages(stage, project, workspace, lake) {
   let dirs = packageDirs(project, workspace);
   if (names.some((name) => !fs14.existsSync(dirs.get(name)?.root ?? ""))) {
     try {
-      await group("Resolve the packages with Lake", () => run(lake, ["env"], project, true));
+      await group("Resolve the packages with Lake", () => run(lake, ["env"], project, { quiet: true }));
     } catch (err) {
       warning(`setup-zan could not get the packages: ${err instanceof Error ? err.message : String(err)}`);
       return;

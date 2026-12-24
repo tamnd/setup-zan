@@ -272,7 +272,10 @@ jobs:
   # time. One of the two fails here while the other one runs:
   # - install: the test holds the install, and kills it when the get has
   #   unpacked some modules
-  # - get: the server of the cache gives some files, and then only errors
+  # - get: the server of the cache gives some files, and then only errors.
+  #   zan then waits for the install before it ends with the error
+  # - killed-get: the test holds the install until the get has unpacked some
+  #   modules, and kills the get. The action must then stop the install
   # The step must fail with the error of that part, stop the other part and
   # save nothing. The next run in the same workspace must then work.
   part-fails:
@@ -280,7 +283,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [install, get]
+        part: [install, get, killed-get]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -300,22 +303,31 @@ jobs:
           done
           oleans=test/mathlib/.lake/packages/mathlib/.lake/build/lib/lean/Mathlib
           has_olean() { [ -n "$(find "$oleans" -name '*.olean' -print -quit 2>/dev/null)" ]; }
-          if [ "$PART" = install ]; then
+          kind=auto
+          if [ "$PART" = get ]; then
+            node test/half-cache.ts 300 &
+            server=$!
+            export MATHLIB_CACHE_GET_URL=http://127.0.0.1:8123
+          else
+            # A failed get of the needed modules starts a get of all, so
+            # the test kills a get of all.
+            [ "$PART" = install ] || kind=all
             (
               until pid=$(pgrep -f 'zan toolchain install'); do sleep 0.05; done
               kill -STOP "$pid"
               until has_olean; do sleep 0.05; done
-              kill -KILL "$pid"
+              if [ "$PART" = install ]; then
+                kill -KILL "$pid"
+              else
+                pkill -KILL -f 'zan cache get'
+                kill -CONT "$pid"
+              fi
             ) &
-          else
-            node test/half-cache.ts 300 &
-            server=$!
-            export MATHLIB_CACHE_GET_URL=http://127.0.0.1:8123
           fi
           status=0
           env "GITHUB_STATE=$RUNNER_TEMP/files/STATE" "GITHUB_OUTPUT=$RUNNER_TEMP/files/OUTPUT" \
             "GITHUB_ENV=$RUNNER_TEMP/files/ENV" "GITHUB_PATH=$RUNNER_TEMP/files/PATH" \
-            INPUT_WORKING-DIRECTORY=test/mathlib INPUT_CACHE=true \
+            INPUT_WORKING-DIRECTORY=test/mathlib INPUT_CACHE=true "INPUT_MATHLIB-CACHE=$kind" \
             node dist/index.js > action.log 2>&1 || status=$?
           sed 's/^::/ ::/' action.log
           # The end of a stopped leantar can take a moment.
@@ -329,10 +341,15 @@ jobs:
           fi
           [ -z "$server" ] || kill "$server"
           test "$status" = 1
-          if [ "$PART" = install ]; then
-            grep '^::error::the install of leanprover/lean4:v4.37.1 failed: .* was stopped by SIGKILL$' action.log
-          else
-            grep '^::error::the get of the Mathlib cache failed: .* cache get exited with status' action.log
+          case "$PART" in
+            install) error='the install of leanprover/lean4:v4.37.1 failed: .* was stopped by SIGKILL$' ;;
+            get) error='the get of the Mathlib cache failed: .* cache get exited with status' ;;
+            *) error='the get of the Mathlib cache failed: .* cache get was stopped by SIGKILL$' ;;
+          esac
+          grep -q "^::error::$error" action.log
+          if [ "$PART" != get ] && grep '^Installed leanprover' action.log; then
+            echo "The install went on to its end"
+            exit 1
           fi
           test "$(grep -c '^::error::' action.log)" = 1
           # Without a key in the state, the post step saves nothing.

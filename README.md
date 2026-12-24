@@ -60,7 +60,7 @@ The keys start with `setup-zan-v3`. Versions up to v1.2.0 used other keys, so th
 
 | Input | Default | What it does |
 |---|---|---|
-| `version` | the zan release of this version of the action | The zan version, for example `0.0.10`, or `latest`. |
+| `version` | the zan release of this version of the action | The zan version, for example `0.0.11`, or `latest`. |
 | `working-directory` | `.` | The directory of your Lean project. |
 | `toolchain` | from `lean-toolchain` | A toolchain for this job, for example `leanprover/lean4:v4.37.1`. |
 | `mathlib-cache` | `auto` | Get the Mathlib cache. `auto` gets only the Mathlib modules that the project imports, when the project depends on Mathlib (see below). `needed` is the same as `auto`. `all` gets all of the Mathlib cache. `false` gets nothing. `true` is an old name of `all`. |

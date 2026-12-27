@@ -60,7 +60,7 @@ The keys start with `setup-zan-v3`. Versions up to v1.2.0 used other keys, so th
 
 | Input | Default | What it does |
 |---|---|---|
-| `version` | the zan release of this version of the action | The zan version, for example `0.0.11`, or `latest`. |
+| `version` | the zan release of this version of the action | The zan version, for example `0.1.0`, or `latest`. |
 | `working-directory` | `.` | The directory of your Lean project. |
 | `toolchain` | from `lean-toolchain` | A toolchain for this job, for example `leanprover/lean4:v4.37.1`. |
 | `mathlib-cache` | `auto` | Get the Mathlib cache. `auto` gets only the Mathlib modules that the project imports, when the project depends on Mathlib (see below). `needed` is the same as `auto`. `all` gets all of the Mathlib cache. `false` gets nothing. `true` is an old name of `all`. |
@@ -98,15 +98,15 @@ If a later step imports a Mathlib module that no file of the project imports, La
 
 ## Speed
 
-On 2026-12-23 we built a small Mathlib project 5 times for each kind of run on `ubuntu-latest`, with setup-zan v1.2.0 and with lean-action v1.8.0. The table gives the median job time in seconds, with the range. The default of setup-zan gets only the modules that the project imports: 2,131 of 9,211 Mathlib modules for this project. With `mathlib-cache: all`, setup-zan gets all of them, the same as lean-action. lean-action had its default settings.
+On 2026-12-27 we built a small Mathlib project 5 times for each kind of run on `ubuntu-latest`, with setup-zan v1.3.2 and with lean-action v1.8.0. The table gives the median job time in seconds, with the range. The default of setup-zan gets only the modules that the project imports: 2,131 of 9,211 Mathlib modules for this project. With `mathlib-cache: all`, setup-zan gets all of them, the same as lean-action. lean-action had its default settings.
 
 | Run | setup-zan, default | setup-zan, `all` | lean-action v1.8.0 |
 |---|---|---|---|
-| Cold: no cache | 36 (32-39) | 76 (56-85) | 136 (114-145) |
-| Warm: the same commit again | 31 (28-37) | 52 (51-59) | 72 (57-92) |
-| New commit: the cache of the commit before | 34 (30-35) | 59 (52-73) | 93 (83-123) |
+| Cold: no cache | 31 (26-41) | 45 (40-83) | 125 (113-146) |
+| Warm: the same commit again | 32 (24-33) | 74 (41-75) | 76 (67-92) |
+| New commit: the cache of the commit before | 33 (24-112) | 68 (38-73) | 111 (82-117) |
 
-The setup-zan cache holds about 0.2 MiB. The lean-action cache holds about 2.1 GiB, because it holds all of `.lake`. Times on hosted runners change from run to run. Some runners have a slower disk, and then the get of all of the Mathlib cache takes up to 30 s more. Three of the cold runs with `all` had such a runner ([why](docs/speed.md#why-some-runs-with-all-were-slower)).
+The setup-zan cache holds about 0.2 MiB. The lean-action cache holds about 2.1 GiB, because it holds all of `.lake`. Times on hosted runners change from run to run. Some runners seem to have a slower disk, and then the get of all of the Mathlib cache takes about 30 s more ([why](docs/speed.md#why-some-runs-with-all-were-slower)). On a warm run, setup-zan with `all` is about as fast as lean-action. In the one run of 112 s, GitHub was slow to send Mathlib's Git clone.
 
 [All runs and the method](docs/speed.md)
 

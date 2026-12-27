@@ -1,39 +1,55 @@
 name: Compare
 
-# Build the Mathlib sample with setup-zan or with lean-action, on the same
-# runner type, to compare the time of the job and the size of the cache.
+# The Mathlib sample with setup-zan v1.3.2 and zan 0.0.13 (the default, or all
+# of the Mathlib cache) and with lean-action, on the same runner type, at the
+# same time. Temporary, only on the branch compare-0013.
 
 on:
   workflow_dispatch:
     inputs:
-      tool:
-        description: The action to use
-        type: choice
-        options: [setup-zan, lean-action]
+      label:
+        required: false
+        default: ""
+
+run-name: compare 0.0.13 ${{ inputs.label }}
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: ${{ inputs.tool }}
+    name: ${{ matrix.tool }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [setup-zan, setup-zan-all, lean-action]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: inputs.tool == 'setup-zan'
-        uses: ./
+      - name: The runner
+        run: |
+          echo "RUNNER ${ImageOS:-?} ${ImageVersion:-?}, $(nproc) cores, $(lscpu | sed -n 's/^Model name: *//p'), $(free -g | awk '/Mem:/{print $2}') GB RAM"
+          echo "LEAN $(cat test/mathlib/lean-toolchain)"
+      - if: matrix.tool != 'lean-action'
+        uses: tamnd/setup-zan@3b85c9bb210bc9f56dc35e506c25d620b100cb63 # v1.3.2
         with:
+          version: 0.0.13
           working-directory: test/mathlib
-      - if: inputs.tool == 'setup-zan'
+          mathlib-cache: ${{ matrix.tool == 'setup-zan-all' && 'all' || 'auto' }}
+          cache-key-suffix: ${{ matrix.tool }}
+      - if: matrix.tool != 'lean-action'
         name: lake build
         working-directory: test/mathlib
         run: lake build
-      - if: inputs.tool == 'lean-action'
+      - if: matrix.tool == 'lean-action'
         uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1.8.0
         with:
           lake-package-directory: test/mathlib
           build: "true"
           test: "false"
           lint: "false"
+      - name: What is in .lake
+        working-directory: test/mathlib
+        run: echo "LAKE-SIZE $(du -sm .lake | cut -f1) MiB"
